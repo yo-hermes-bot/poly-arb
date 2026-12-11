@@ -61,8 +61,7 @@ class ArbDetectService(Publisher, Subscriber):
     def _evaluate(self, index: int) -> None:
         """Evaluate one pair at top of book and advance its fire state."""
         pair = self._pairs[index]
-        legs: list[SignalLeg] = []
-        sizes: list[Decimal] = []
+        size: Decimal | None = None
         cost = Decimal(0)
         for leg in pair.legs:
             book = self._books.get((leg.venue, leg.asset_id))
@@ -85,20 +84,11 @@ class ArbDetectService(Publisher, Subscriber):
                 # )
                 return
             top = book.asks[0]
-            legs.append(
-                SignalLeg(
-                    venue=leg.venue,
-                    asset_id=leg.asset_id,
-                    weight=leg.weight,
-                    price=top.price,
-                    size=top.size,
-                    timestamp_ms=book.timestamp_ms,
-                    received_ts_ms=book.received_ts_ms,
-                )
-            )
             cost += leg.weight * top.price
-            sizes.append(top.size / leg.weight)
-        size = min(sizes)
+            leg_size = top.size if leg.weight == 1 else top.size / leg.weight
+            size = leg_size if size is None or leg_size < size else size
+        if size is None:
+            return
         condition_met = cost < pair.target - pair.edge - pair.fee_buffer
         size_ok = size >= pair.min_size
         armed = self._arm_if_due(index, _now_ms())
@@ -119,6 +109,21 @@ class ArbDetectService(Publisher, Subscriber):
         #     state,
         # )
         if condition_met and size_ok and armed:
+            legs: list[SignalLeg] = []
+            for leg in pair.legs:
+                book = self._books[(leg.venue, leg.asset_id)]
+                top = book.asks[0]
+                legs.append(
+                    SignalLeg(
+                        venue=leg.venue,
+                        asset_id=leg.asset_id,
+                        weight=leg.weight,
+                        price=top.price,
+                        size=top.size,
+                        timestamp_ms=book.timestamp_ms,
+                        received_ts_ms=book.received_ts_ms,
+                    )
+                )
             self._fire(index, pair, legs, cost, size)
 
     def _arm_if_due(self, index: int, now_ms: int) -> bool:
