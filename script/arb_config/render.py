@@ -172,8 +172,7 @@ def _header(cards: tuple[MatchCard, ...]) -> list[str]:
         )
     else:
         lines.append("# Fixtures:")
-        for card in cards:
-            lines.append(f"#   {card.kickoff}  {card.title}  ({card.slug})")
+        lines.extend(f"#   {card.kickoff}  {card.title}  ({card.slug})" for card in cards)
     lines.extend(
         [
             "#",
