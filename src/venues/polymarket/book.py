@@ -47,7 +47,7 @@ def _snapshot(levels: dict[Decimal, Decimal], descending: bool) -> list[BookLeve
     """Render a level map as a sorted list of price/size pairs."""
     return [
         BookLevel(price=price, size=size)
-        for price, size in sorted(levels.items(), key=lambda item: item[0], reverse=descending)
+        for price, size in sorted(levels.items(), reverse=descending)
     ]
 
 
@@ -144,27 +144,29 @@ class ClobBookService(Publisher, Subscriber):
         self._asks[asset_id] = {level.price: level.size for level in event.asks}
         self._primed.add(asset_id)
         self._hashes[asset_id] = event.hash
-        self._last_applied_ts[asset_id] = _timestamp_ms(event.timestamp)
+        timestamp_ms = _timestamp_ms(event.timestamp)
+        self._last_applied_ts[asset_id] = timestamp_ms
         if event.hash is None:
             self._unverified.add(asset_id)
             logger.debug("book snapshot for {} has no hash; state is unverified", asset_id[:16])
         else:
             self._unverified.discard(asset_id)
-        crossed = self._crossed_top(asset_id)
-        if crossed is not None:
-            best_bid, best_ask = crossed
-            self._mark_crossed(asset_id, best_bid, best_ask, event)
+        bids = _snapshot(self._bids[asset_id], descending=True)
+        asks = _snapshot(self._asks[asset_id], descending=False)
+        if bids and asks and bids[0].price > asks[0].price:
+            self._mark_crossed(asset_id, bids[0].price, asks[0].price, event)
             return True
         if asset_id in self._crossed:
             self._crossed.discard(asset_id)
             self._crossed_since_ms[asset_id] = 0
             self._resync_sent.discard(asset_id)
             logger.info("clob book for {} recovered from a crossed state", asset_id[:16])
-        self._publish(asset_id, event.timestamp, event)
+        self._publish(asset_id, timestamp_ms, event, bids, asks)
         return False
 
     def _apply_price_change(self, event: StampedPriceChangeEvent) -> bool:
         """Apply size changes to the affected assets' books and publish each once."""
+        event_ts = _timestamp_ms(event.timestamp)
         touched: set[str] = set()
         crossed_any = False
         for change in event.price_changes:
@@ -181,7 +183,6 @@ class ClobBookService(Publisher, Subscriber):
                 )
                 continue
             last_applied = self._last_applied_ts.get(asset_id, 0)
-            event_ts = _timestamp_ms(event.timestamp)
             if event_ts and last_applied and event_ts < last_applied:
                 self._dropped_deltas[asset_id] += 1
                 logger.debug(
@@ -201,26 +202,14 @@ class ClobBookService(Publisher, Subscriber):
         for asset_id in touched:
             if asset_id not in self._primed:
                 continue
-            crossed = self._crossed_top(asset_id)
-            if crossed is not None:
-                best_bid, best_ask = crossed
-                self._mark_crossed(asset_id, best_bid, best_ask, event)
+            bids = _snapshot(self._bids[asset_id], descending=True)
+            asks = _snapshot(self._asks[asset_id], descending=False)
+            if bids and asks and bids[0].price > asks[0].price:
+                self._mark_crossed(asset_id, bids[0].price, asks[0].price, event)
                 crossed_any = True
                 continue
-            self._publish(asset_id, event.timestamp, event)
+            self._publish(asset_id, event_ts, event, bids, asks)
         return crossed_any
-
-    def _crossed_top(self, asset_id: str) -> tuple[Decimal, Decimal] | None:
-        """Return the crossing top of book for one asset when it is crossed."""
-        bids = self._bids[asset_id]
-        asks = self._asks[asset_id]
-        if not bids or not asks:
-            return None
-        best_bid = max(bids)
-        best_ask = min(asks)
-        if best_bid <= best_ask:
-            return None
-        return best_bid, best_ask
 
     def _mark_crossed(
         self, asset_id: str, best_bid: Decimal, best_ask: Decimal, event: FeedEvent
@@ -274,24 +263,31 @@ class ClobBookService(Publisher, Subscriber):
             )
             self.publish(ClobBookResync(assets=(asset_id,), reason=f"crossed book on {asset_id}"))
 
-    def _publish(self, asset_id: str, timestamp: str, event: FeedEvent) -> None:
+    def _publish(
+        self,
+        asset_id: str,
+        timestamp_ms: int,
+        event: FeedEvent,
+        bids: list[BookLevel],
+        asks: list[BookLevel],
+    ) -> None:
         """Build and publish the full book for one asset."""
-        timestamp_ms = max(_timestamp_ms(timestamp), self._last_publish_time[asset_id])
-        self._last_publish_time[asset_id] = timestamp_ms
+        published_ms = max(timestamp_ms, self._last_publish_time[asset_id])
+        self._last_publish_time[asset_id] = published_ms
         self._last_book_ts_ms[asset_id] = event.received_ts_ms
         book = Book(
             venue=POLYMARKET,
             asset_id=asset_id,
-            bids=_snapshot(self._bids[asset_id], descending=True),
-            asks=_snapshot(self._asks[asset_id], descending=False),
-            timestamp_ms=timestamp_ms,
+            bids=bids,
+            asks=asks,
+            timestamp_ms=published_ms,
             conn_id=event.conn_id,
             seq_id=event.seq_id,
             received_ts_ms=event.received_ts_ms,
         )
         self.publish(book)
-        best_bid = book.bids[0] if book.bids else None
-        best_ask = book.asks[0] if book.asks else None
+        best_bid = bids[0] if bids else None
+        best_ask = asks[0] if asks else None
         # Disabled trace. Uncomment for a local diagnosis.
         # logger.debug(
         #     "clob_book conn={} seq={} received_ts={} asset={} bids={} asks={} "
