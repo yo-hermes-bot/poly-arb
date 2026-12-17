@@ -49,7 +49,7 @@ Full rationale: `adr/012-book-depth-panel-grid.md` (Part 1); Part 2 ADR after sp
 | 5 | Verify Part 1: build + browser drive-through (subagent B + orchestrator) | `npm run build` + `tsc --noEmit` pass; agent-browser: 10 canvases painted, no h-overflow, grid rows correct at desktop width, buy/sell panels differ, 0 console errors; export composite non-blank with new labels | `eb2f153` |
 | 6 | Part 2 spike: HyperFrames local render (orchestrator) | Minimal composition renders to a playable MP4 on this host via `npx hyperframes` (ffmpeg/Chromium provisioning documented); go/no-go recorded in spec + ADR | `aa1d22f` |
 | 7 | Part 2: book-depth HyperFrames composition + export path (subagent A) | Composition under `web/book-depth/` renders the page composite deterministically from game JSON; documented render command produces MP4 >0 bytes offline (after one-time install) | `0481877` |
-| 8 | Verify Part 2 + PR (orchestrator) | Rendered MP4 probed (duration/codec/size); human-verifiable stills/page; PR opened against `spec/031-halftime-liquidity-review`, not merged | TBD |
+| 8 | Verify Part 2 + PR (orchestrator) | Rendered MP4 probed (duration/codec/size); human-verifiable stills/page; PR opened against `spec/031-halftime-liquidity-review`, not merged | PR blocked: branch pushed (`d30c2d4`), no gh auth/token on host — human opens PR from compare URL in Part 2 results |
 
 Part 2 decisions (orchestrator, 2026-12-17; spike Task 6 GO):
 
@@ -106,6 +106,12 @@ Part 2 results (2026-12-17, orchestrator + subagent A):
   longer clips), wide-span x ticks short-form (`+25`/`+50`...) when plot
   <260px. Last HT tick (`+100`) still kisses the right edge; inherited
   centre-on-tick behaviour, accepted.
+- PR (Task 8): branch `spec/032-book-depth-grid-hyperframes` pushed to
+  origin (tip `d30c2d4` at push). PR creation blocked on this host —
+  `gh` has no auth and no GitHub token in env (git push itself works).
+  Human: open PR base `spec/031-halftime-liquidity-review` ← head
+  `spec/032-book-depth-grid-hyperframes`:
+  https://github.com/yo-hermes-bot/poly-arb/compare/spec/031-halftime-liquidity-review...spec/032-book-depth-grid-hyperframes
 
 ## Touched files (verified against working tree)
 
