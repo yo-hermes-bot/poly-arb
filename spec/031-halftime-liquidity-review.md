@@ -46,10 +46,10 @@ branch/commit/PR, subagents per task, no merge to main. PR base =
 | 2 | `script/book_audit/halftime.py`: 5s held-last frames KO+0..KO+105m (as far as coverage allows), per-asset 5-min bin medians -> `analytics/halftime-liquidity.csv` (subagent) | Script runs offline exit 0; CSV rows per asset/bin; spot-check one asset/bin vs direct parquet query | `f75bf87` |
 | 3 | Verdict tables + spec/ADR write-up (orchestrator) | Pooled 5-min profile per venue, W_pre/W_ht/W_post medians, per-game directions, verdict per D5 stated plainly | `f75bf87` |
 | 4 | Verify: ruff/ty checklist + independent spot-check (orchestrator) | Checklist clean; one bin median reproduced by an independent one-off query | `f75bf87` |
-| 5 | HT frame extraction `script/book_audit/htframes.py` -> `ht-<slug>.json` x9 (subagent A) | 201 frames/asset (30s step, t=0..6000s), coverage gate pass 9/9 games, kickoff JSONs byte-identical | — |
-| 6 | App halftime mode: toggle, HT shading, mode-aware summary/phase (subagent B) | `src/App.vue` + `src/lib/draw.ts`; `tsc --noEmit` + build clean; kickoff mode unchanged | — |
-| 7 | Verify: build + agent-browser drive-through (orchestrator) | HT mode loads, scrub +40/+55/+80m readouts match JSON, band visible, kickoff mode intact, 0 console errors | — |
-| 8 | Export in HT mode (orchestrator) | MP4 blob >0, filename has `-ht-`, button restored | — |
+| 5 | HT frame extraction `script/book_audit/htframes.py` -> `ht-<slug>.json` x9 (subagent A) | 201 frames/asset (30s step, t=0..6000s), coverage gate pass 9/9 games, kickoff JSONs byte-identical | `e8a58f4` |
+| 6 | App halftime mode: toggle, HT shading, mode-aware summary/phase (subagent B) | `src/App.vue` + `src/lib/draw.ts`; `tsc --noEmit` + build clean; kickoff mode unchanged | `e8a58f4` |
+| 7 | Verify: build + agent-browser drive-through (orchestrator) | HT mode loads, scrub +40/+55/+80m readouts match JSON, band visible, kickoff mode intact, 0 console errors | `e8a58f4` |
+| 8 | Export in HT mode (orchestrator) | MP4 blob >0, filename has `-ht-`, button restored | `e8a58f4` |
 
 ## Touched files (verified against working tree)
 
