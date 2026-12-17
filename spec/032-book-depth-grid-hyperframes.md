@@ -47,9 +47,27 @@ Full rationale: `adr/012-book-depth-panel-grid.md` (Part 1); Part 2 ADR after sp
 | 3 | Grid layout + no container padding (orchestrator) | `src/App.vue` + `src/style.css`: 1-2-2 grid per venue, 5 panels/venue (10 canvases), `.app`/`.transport` side padding gone, collapse works per new keys, kickoff + halftime modes intact | `eb2f153` |
 | 4 | Export composite mirrors grid (subagent A) | `src/lib/export.ts`: rows `[depth] / [slip-buy, slip-sell] / [spread, liq]`; `exportSize` fits row aspects; `tsc --noEmit` clean | `eb2f153` |
 | 5 | Verify Part 1: build + browser drive-through (subagent B + orchestrator) | `npm run build` + `tsc --noEmit` pass; agent-browser: 10 canvases painted, no h-overflow, grid rows correct at desktop width, buy/sell panels differ, 0 console errors; export composite non-blank with new labels | `eb2f153` |
-| 6 | Part 2 spike: HyperFrames local render (orchestrator) | Minimal composition renders to a playable MP4 on this host via `npx hyperframes` (ffmpeg/Chromium provisioning documented); go/no-go recorded in spec + ADR | TBD |
+| 6 | Part 2 spike: HyperFrames local render (orchestrator) | Minimal composition renders to a playable MP4 on this host via `npx hyperframes` (ffmpeg/Chromium provisioning documented); go/no-go recorded in spec + ADR | this commit |
 | 7 | Part 2: book-depth HyperFrames composition + export path (subagent A) | Composition under `web/book-depth/` renders the page composite deterministically from game JSON; documented render command produces MP4 >0 bytes offline (after one-time install) | TBD |
 | 8 | Verify Part 2 + PR (orchestrator) | Rendered MP4 probed (duration/codec/size); human-verifiable stills/page; PR opened against `spec/031-halftime-liquidity-review`, not merged | TBD |
+
+Part 2 decisions (orchestrator, 2026-12-17; spike Task 6 GO):
+
+| # | Decision | Value |
+|---|---|---|
+| D6 | Renderer | Local `hyperframes@0.10.46` CLI (devDependency), no HeyGen API key / cloud |
+| D7 | FFmpeg | npm static `@ffmpeg-installer/ffmpeg` + `@ffprobe-installer/ffprobe` via `HYPERFRAMES_FFMPEG_PATH`/`HYPERFRAMES_FFPROBE_PATH` (host: Alpine, no root, no system ffmpeg) |
+| D8 | Browser export | MediaRecorder button kept; HyperFrames is the deterministic CLI path (`npm run video:hyperframes`) |
+| D9 | Composition | 1080x816, light-theme DOM mirror of the composite (header, venue stats, 1-2-2 panels, 10 canvases); charts ported from `draw.ts`; GSAP seek redraws at frame tIndex; pacing 0.1s/data-frame at `--fps 10` |
+| D10 | Data/assets | `hyperframes/build.mjs` generates `generated/data.js` (game/outcome/mode/duration) + local fonts/GSAP from `node_modules`; `generated/` gitignored; render fully offline |
+
+Spike evidence: blank `init` composition (10s, 1920x1080) rendered via
+local CLI to h264 MP4 (300 frames @30fps, 28,340 B) in 18.5s;
+`ffprobe` confirms codec/duration. `npx hyperframes` stalled on this
+host — use the project-local install. `/dev/shm` 64MB warning and
+screenshot-capture fallback are non-fatal; system Chromium used.
+
+Full rationale: `adr/013-hyperframes-video-export.md`.
 
 Part 1 results (2026-12-17, orchestrator):
 
@@ -78,7 +96,13 @@ Part 1 results (2026-12-17, orchestrator):
 | `web/book-depth/src/style.css` | yes | remove `.app`/`.transport` side padding; `.venue-panels` 1-2-2 grid + mobile collapse |
 | `web/book-depth/src/lib/draw.ts` | yes | `drawSlippage` side filter |
 | `web/book-depth/src/lib/export.ts` | yes | composite rows mirror 1-2-2 grid; `exportSize` per-row aspects |
-| `web/book-depth/hyperframes/` | new (Part 2) | HyperFrames composition + render docs (paths fixed after spike) |
+| `adr/013-hyperframes-video-export.md` | new | Part 2 spike + HyperFrames decisions |
+| `web/book-depth/hyperframes/index.html` | new (Part 2) | composition template (1080x816 DOM composite) |
+| `web/book-depth/hyperframes/composition.js` | new (Part 2) | chart port + GSAP seek-redraw timeline |
+| `web/book-depth/hyperframes/build.mjs` | new (Part 2) | generate `generated/data.js` + fonts/GSAP copies from game JSON |
+| `web/book-depth/hyperframes/render.mjs` | new (Part 2) | build + spawn CLI with ffmpeg env; `video:hyperframes` entry |
+| `web/book-depth/hyperframes/generated/` | new (Part 2, gitignored) | generated data/fonts/vendor |
+| `web/book-depth/package.json` + lock | yes | `hyperframes`, `gsap`, `@ffmpeg-installer/*` devDeps + scripts |
 
 ## Key constants
 
