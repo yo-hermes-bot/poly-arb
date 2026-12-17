@@ -62,6 +62,8 @@ of kept/dropped games before any downstream use of the filtered set.
 | 21 | `draw.ts`: walk semantics + delete depth-change code (subagent A) | `drawTimeSeries` draws 0…cursor only, y-domain from walked values, cursor line/dots removed; `drawSpread` cap-excluded count walked-only; `drawDepthChange`/`aggregateBins`/`formatSigned` deleted; `tsc --noEmit` clean | `a3f6a09` |
 | 22 | App: remove depth-change panel (subagent B) | `src/App.vue`: figure, `drawDepthChange`/`formatSigned` imports, `PANEL_KEYS` entry, `baselineIndex`/`baselineFrameAt`/`depthDeltaLabel`, `drawAll` change block gone; spread/liq titles say walk-to-cursor; `src/style.css`: `canvas.chart.change` gone. No other panel touched | `a3f6a09` |
 | 23 | Verify: build + agent-browser (orchestrator) | Page 8 canvases, no depth-change text/aria; at KO−1m spread+liq lines end at cursor with future blank, full at end; export run 1080×1920 walks; screenshots; checklist clean | `a3f6a09` |
+| 24 | Export size from chart aspect (orchestrator) | `src/lib/export.ts`: `EXPORT_HEIGHT` gone; `exportSize(source)` → `{width:1080, height}` with chart areas exactly source-aspect (even height); `drawComposite` uses caller canvas w/h, no constant resize. `src/App.vue`: sizes composite via `exportSize(canvasEls['polymarket-depth'])` before `captureStream` | — |
+| 25 | Verify: build + agent-browser export (orchestrator) | Source chart w×h probed; exported video width=1080, height=formula (even), charts fill panel width (no letterbox bands); screenshot; checklist clean | — |
 
 ## Touched files (verified against working tree)
 
@@ -83,6 +85,7 @@ of kept/dropped games before any downstream use of the filtered set.
 | `adr/006-depth-change-removal-walk.md` | new | Part 7 decisions D27-D29 |
 | `web/book-depth/src/lib/draw.ts` | yes | Part 7: drawTimeSeries walk; drawDepthChange/aggregateBins/formatSigned deleted |
 | `web/book-depth/src/style.css` | yes | Part 7: `canvas.chart.change` rule removed |
+| `adr/007-export-chart-aspect-size.md` | new | Part 8 decisions D30-D31 (supersedes D23 height) |
 | `script/book_audit/frames.py` | new | frame extraction (Part 2 Task 6) |
 | `web/book-depth/package.json` (+vite/vue/ts configs) | new | Vue app scaffold |
 | `web/book-depth/src/**` | new | synced depth/slippage/delta panels + Part 3 spread/liquidity panels |
@@ -342,6 +345,31 @@ Part 7 results (2026-12-17, orchestrator integration):
   (export frame KO−08:35: spread/liq/slippage all short walks from left).
 - Export run: MP4 blob 2,055,683 bytes (`video/mp4;codecs=avc1`), probed
   1080×1920, button restored, no errors.
+- `ruff format .` + `ruff check .` + `ty check` + `git diff --check` clean.
+
+## Part 8 — Export matches chart width/height (added 2026-12-17, human go)
+
+Human request: make the export match exact width/height of charts, overriding
+the 1080×1920 sizing. All page charts share one aspect (`width:100%` ×
+`height:180px`, equal 2-column grid), so the composite height is derivable
+exactly; fixed 1920 letterboxed them into tall empty bands.
+
+| # | Decision | Value |
+|---|---|---|
+| D30 | Export size | Width stays `1080` (`EXPORT_WIDTH`, D23); `EXPORT_HEIGHT` deleted. New `exportSize(source: HTMLCanvasElement \| null): {width,height}` in `export.ts`: chart area per panel = `COLUMN_WIDTH−12` wide × `ceil(w × source.height/source.width)` tall (exact source aspect, fallback 180/600 if source empty); height = panelsTop + 4×(chartH+34 label band) + gaps + margin, rounded up to even (h264). `drawComposite` no longer resizes the canvas — caller sizes it; layout uses `canvas.width/height` |
+| D31 | Wiring | `App.vue` export: `size = exportSize(canvasEls['polymarket-depth'] ?? null)`, set composite w/h before `captureStream`. Panels, pace, bitrate (12Mbps D25), filename unchanged. Fewer pixels (~1080×~1010 typical) → smaller files, same recorder settings |
+| D32 | Padding + readability (human follow-up) | Composite chrome tightened: `MARGIN 18→12`, `COLUMN_GAP 18→12` (`COLUMN_WIDTH 513→522`), `HEADER_HEIGHT 96→84`, `VENUE_HEADER_HEIGHT 78→72`, `PANEL_GAP 12→8`, panel side pad `9→6`/label `x+12→x+8, y+9→y+6`, label band `33→28` + bottom pad `6` (34 total). Chart numbers: `draw.ts` `FONT 11→13px`, `FONT_SMALL 10→12px`; y-gutter `x0` depth/time-series `52→60`, slippage `46→54` so bigger tick labels don't clip. Fonts in composite header unchanged |
+
+Part 8 results (2026-12-17, orchestrator):
+
+- Implemented D30-D32 in `export.ts`/`App.vue`/`draw.ts`. `tsc --noEmit` + build OK.
+- Verified: agent-browser on 4173 — all 8 charts `590×180` (aspect 0.3051),
+  page axis numbers larger, no clipping (screenshots
+  `/tmp/opencode/book029-part8-{depth,spread}-fonts.png`). Export run: MP4
+  blob 2,134,159 bytes (`video/mp4;codecs=avc1`), probed **1080×964** =
+  formula height, button restored, no errors. Frame screenshot
+  `/tmp/opencode/book029-part8-export-frame.png`: charts fill panel width/
+  height, no letterbox bands, tight chrome.
 - `ruff format .` + `ruff check .` + `ty check` + `git diff --check` clean.
 
 ## Verification commands (offline-equivalent after Gamma cache)

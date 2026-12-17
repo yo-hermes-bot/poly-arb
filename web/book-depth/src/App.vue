@@ -9,7 +9,7 @@ import {
   formatSize,
   liquidityWithin5c,
 } from './lib/draw';
-import { EXPORT_HEIGHT, EXPORT_WIDTH, drawComposite, pickVideoMimeType, videoExtension } from './lib/export';
+import { drawComposite, exportSize, pickVideoMimeType, videoExtension } from './lib/export';
 import type { CompositeMeta } from './lib/export';
 
 interface GameOption {
@@ -360,8 +360,9 @@ async function exportVideo(): Promise<void> {
   let recorder: MediaRecorder | undefined;
   try {
     const composite = document.createElement('canvas');
-    composite.width = EXPORT_WIDTH;
-    composite.height = EXPORT_HEIGHT;
+    const size = exportSize(canvasEls.value['polymarket-depth'] ?? null);
+    composite.width = size.width;
+    composite.height = size.height;
     const stream = composite.captureStream(10);
     const rec = new MediaRecorder(stream, {
       mimeType: mime,
