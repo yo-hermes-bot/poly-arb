@@ -21,8 +21,8 @@ branch/commit/PR, subagents per task, no merge to main. PR base =
 
 ## Adjacent tasks (out of scope here)
 
-- Extending the `web/book-depth/` animation window beyond KO±10m (separate
-  part if this review warrants it).
+- Extending the `web/book-depth/` animation window beyond KO±10m — moved
+  into Part 2 below (human go, 2026-12-17).
 - Joining goal/score events or exact HT kickoff timestamps (not in `data/`).
 - Any trading or execution change based on the verdict.
 
@@ -46,6 +46,10 @@ branch/commit/PR, subagents per task, no merge to main. PR base =
 | 2 | `script/book_audit/halftime.py`: 5s held-last frames KO+0..KO+105m (as far as coverage allows), per-asset 5-min bin medians -> `analytics/halftime-liquidity.csv` (subagent) | Script runs offline exit 0; CSV rows per asset/bin; spot-check one asset/bin vs direct parquet query | `f75bf87` |
 | 3 | Verdict tables + spec/ADR write-up (orchestrator) | Pooled 5-min profile per venue, W_pre/W_ht/W_post medians, per-game directions, verdict per D5 stated plainly | `f75bf87` |
 | 4 | Verify: ruff/ty checklist + independent spot-check (orchestrator) | Checklist clean; one bin median reproduced by an independent one-off query | `f75bf87` |
+| 5 | HT frame extraction `script/book_audit/htframes.py` -> `ht-<slug>.json` x9 (subagent A) | 201 frames/asset (30s step, t=0..6000s), coverage gate pass 9/9 games, kickoff JSONs byte-identical | — |
+| 6 | App halftime mode: toggle, HT shading, mode-aware summary/phase (subagent B) | `src/App.vue` + `src/lib/draw.ts`; `tsc --noEmit` + build clean; kickoff mode unchanged | — |
+| 7 | Verify: build + agent-browser drive-through (orchestrator) | HT mode loads, scrub +40/+55/+80m readouts match JSON, band visible, kickoff mode intact, 0 console errors | — |
+| 8 | Export in HT mode (orchestrator) | MP4 blob >0, filename has `-ht-`, button restored | — |
 
 ## Touched files (verified against working tree)
 
@@ -57,6 +61,10 @@ branch/commit/PR, subagents per task, no merge to main. PR base =
 | `analytics/halftime-liquidity.csv` | new | generated per-asset/per-bin medians + coverage flags |
 | `script/book_audit/frames.py` | yes | read-only reuse (no edit planned); only if a helper must be exported |
 | `data/book/venue=*/**/*.parquet` | yes | read-only, never modified |
+| `script/book_audit/htframes.py` | new | Part 2: HT frame extraction (30s step, KO..+100m, 9 games) |
+| `web/book-depth/public/data/ht-<slug>.json` x9 | new | Part 2: generated HT frames (same `GameData` contract) |
+| `web/book-depth/src/App.vue` | yes | Part 2: kickoff/halftime mode toggle, mode-aware summary + phase |
+| `web/book-depth/src/lib/draw.ts` | yes | Part 2: optional HT band shading + wide-span x ticks |
 
 ## Key constants
 
@@ -149,8 +157,23 @@ Pooled 5-min profile (median `depth5_total` across the 27 assets/venue):
   now loads timestamps first and fetches only the <=1261 held-last rows
   per asset (`is_in` filter). Same frames semantics, ~50s total run.
 
-## Verification commands (offline)
+## Part 2 — Halftime mode in web/book-depth (added 2026-12-17, human go)
 
+Human request: add the halftime window to `web/book-depth/` the same way as
+the kickoff window — scrub/play through the match half-time spell with the
+same panels, HT band (KO+40..80m) highlighted.
+
+| # | Decision | Value |
+|---|---|---|
+| D8 | Dataset | Separate `ht-<slug>.json` per game, same `GameData` contract; 30s step, t = 0..6000s (KO..+100m), 201 frames/asset, YES assets only. Kickoff JSONs untouched (byte-identical) |
+| D9 | Games in HT mode | The 9 full-coverage games (Part 1 headline set); `sea-ata-int` (ends +74.7m) and `lal-get-mad` (ends +59.7m) excluded from HT mode selector |
+| D10 | Extraction | New `script/book_audit/htframes.py` reusing `frames.py` mapping/`_compute` + `halftime.py` two-pass loading (timestamps first, held-last rows only). Coverage gate per YES asset: first row <= KO, last row >= KO+6000s-60s; game skipped + warned if any asset fails |
+| D11 | App mode | Toggle Kickoff/Halftime; Halftime loads `ht-<slug>.json`, default index 80 (t=+40m), HT band 2400-4800s shaded on slippage/spread/liquidity time panels, wide-span x ticks (quartiles, ±MM:SS), mode-aware summary windows (pre 300-2100s, post 5100-6000s) and phase label (1st half / Half-time window / 2nd half). Kickoff mode behavior unchanged |
+| D12 | Export | Unchanged mechanics; HT-mode filename gains `-ht-` segment |
+
+Part 2 results: TBD.
+
+## Verification commands (offline)
 ```bash
 uv run python -m script.book_audit.halftime --help
 uv run python -m script.book_audit.halftime
