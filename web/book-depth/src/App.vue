@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import type { Frame, GameData, Outcome, VenueKey } from './lib/types';
+import type { Frame, GameData, Outcome, SizeUnit, VenueKey } from './lib/types';
 import {
   drawDepthMap,
   drawLiquidity,
   drawSlippage,
   drawSpread,
   formatSize,
+  formatUnit,
   liquidityWithin5c,
 } from './lib/draw';
 import { drawComposite, exportSize, pickVideoMimeType, videoExtension } from './lib/export';
@@ -74,6 +75,7 @@ const tIndex = ref<number>(120);
 const playing = ref<boolean>(false);
 const speed = ref<number>(1);
 const liqLog = ref<boolean>(false);
+const sizeUnit = ref<SizeUnit>('usd');
 const spreadCap10 = ref<boolean>(false);
 const game = ref<GameData | null>(null);
 const loading = ref<boolean>(false);
@@ -276,17 +278,27 @@ function readoutFor(venueKey: VenueKey): Readout {
     frame.best_bid !== null && frame.best_ask !== null
       ? (frame.best_ask - frame.best_bid) * 100
       : null;
-  const liq = liquidityWithin5c(frame);
+  const liq = liquidityWithin5c(frame, sizeUnit.value);
   return {
     mid: fmtPrice(frame.mid),
     bid: fmtPrice(frame.best_bid),
     ask: fmtPrice(frame.best_ask),
     spread: fmtCents(spread),
-    depthBid: formatSize(frame.depth5_bid),
-    depthAsk: formatSize(frame.depth5_ask),
-    liqBid: liq === null ? '—' : formatSize(liq.bid),
-    liqAsk: liq === null ? '—' : formatSize(liq.ask),
-    liqTotal: liq === null ? '—' : formatSize(liq.bid + liq.ask),
+    depthBid:
+      sizeUnit.value === 'usd'
+        ? liq === null
+          ? '—'
+          : formatUnit(liq.bid, 'usd')
+        : formatSize(frame.depth5_bid),
+    depthAsk:
+      sizeUnit.value === 'usd'
+        ? liq === null
+          ? '—'
+          : formatUnit(liq.ask, 'usd')
+        : formatSize(frame.depth5_ask),
+    liqBid: liq === null ? '—' : formatUnit(liq.bid, sizeUnit.value),
+    liqAsk: liq === null ? '—' : formatUnit(liq.ask, sizeUnit.value),
+    liqTotal: liq === null ? '—' : formatUnit(liq.bid + liq.ask, sizeUnit.value),
     buy100: slipCentsAt(frame, 'buy', '100'),
     sell100: slipCentsAt(frame, 'sell', '100'),
   };
@@ -325,7 +337,13 @@ function summaryRow(venue: { key: VenueKey; label: string }, out: Outcome): Summ
     ? frames.filter((f) => f.t > 5100 && f.t <= 6000)
     : frames.filter((f) => f.t > 60 && f.t <= 600);
   const depthOf = (list: Frame[]): number[] =>
-    list.map((f) => f.depth5_bid + f.depth5_ask);
+    list.map((f) => {
+      if (sizeUnit.value === 'usd') {
+        const liq = liquidityWithin5c(f, 'usd');
+        return liq === null ? 0 : liq.bid + liq.ask;
+      }
+      return f.depth5_bid + f.depth5_ask;
+    });
   const slipOf = (list: Frame[]): number[] => {
     const values: number[] = [];
     for (const f of list) {
@@ -361,13 +379,15 @@ const preWindowLabel = computed<string>(() =>
 const postWindowLabel = computed<string>(() =>
   mode.value === 'halftime' ? '2H 85-100m' : 'post',
 );
-const summaryNote = computed<string>(() =>
-  mode.value === 'halftime'
-    ? 'Median depth5 total and median $500 buy slip (cents, ok only): ' +
-      '1H 5-35m = t in [300, 2100), 2H 85-100m = t in (5100, 6000].'
-    : 'Median depth5 total and median $500 buy slip (cents, ok only): ' +
-      'pre = t in [-600, -60), post = t in (60, 600].',
-);
+const summaryNote = computed<string>(() => {
+  const base =
+    mode.value === 'halftime'
+      ? 'Median depth5 total and median $500 buy slip (cents, ok only): ' +
+        '1H 5-35m = t in [300, 2100), 2H 85-100m = t in (5100, 6000].'
+      : 'Median depth5 total and median $500 buy slip (cents, ok only): ' +
+        'pre = t in [-600, -60), post = t in (60, 600].';
+  return `${base} Depth unit: ${sizeUnit.value === 'usd' ? 'USD' : 'shares'}.`;
+});
 
 function drawAll(): void {
   const shade: readonly [number, number] | null =
@@ -379,7 +399,7 @@ function drawAll(): void {
     const spreadCanvas = canvasEls.value[`${venue.key}-spread`];
     const liqCanvas = canvasEls.value[`${venue.key}-liq`];
     const frame = frameAt(venue.key, tIndex.value);
-    if (depthCanvas) drawDepthMap(depthCanvas, frame);
+    if (depthCanvas) drawDepthMap(depthCanvas, frame, sizeUnit.value);
     if (slipBuyCanvas)
       drawSlippage(slipBuyCanvas, framesFor(venue.key), tIndex.value, shade, 'buy');
     if (slipSellCanvas)
@@ -394,7 +414,14 @@ function drawAll(): void {
       );
     }
     if (liqCanvas)
-      drawLiquidity(liqCanvas, framesFor(venue.key), tIndex.value, liqLog.value, shade);
+      drawLiquidity(
+        liqCanvas,
+        framesFor(venue.key),
+        tIndex.value,
+        liqLog.value,
+        shade,
+        sizeUnit.value,
+      );
   }
 }
 
@@ -600,7 +627,7 @@ watch([slug, mode], ([newSlug, newMode]) => {
 });
 
 watch(
-  [game, outcome, tIndex, liqLog, spreadCap10, collapsedPanels, mode],
+  [game, outcome, tIndex, liqLog, spreadCap10, collapsedPanels, mode, sizeUnit],
   () => {
     void nextTick(drawAll);
   },
@@ -760,6 +787,27 @@ onUnmounted(() => {
           Liq log10
         </label>
 
+        <div class="segmented" role="group" aria-label="Size unit">
+          <button
+            id="size-unit-usd"
+            type="button"
+            :class="{ active: sizeUnit === 'usd' }"
+            :aria-pressed="sizeUnit === 'usd'"
+            @click="sizeUnit = 'usd'"
+          >
+            USD
+          </button>
+          <button
+            id="size-unit-shares"
+            type="button"
+            :class="{ active: sizeUnit === 'shares' }"
+            :aria-pressed="sizeUnit === 'shares'"
+            @click="sizeUnit = 'shares'"
+          >
+            Shares
+          </button>
+        </div>
+
         <label class="check" for="spread-cap10">
           <input id="spread-cap10" v-model="spreadCap10" type="checkbox" />
           Hide spread &gt;10c
@@ -858,7 +906,7 @@ onUnmounted(() => {
               <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'depth')) ? '▸' : '▾' }}</span>
               <span>Depth map</span>
             </button>
-            <span class="sub">Cumulative size outward from best bid/ask · dashed = mid</span>
+            <span class="sub">{{ sizeUnit === 'usd' ? 'Cumulative notional USD (Σ price×size) outward from best bid/ask · dashed = mid' : 'Cumulative size outward from best bid/ask · dashed = mid · shares' }}</span>
           </figcaption>
           <canvas
             v-show="!isCollapsed(panelKey(venue.key, 'depth'))"
@@ -948,7 +996,7 @@ onUnmounted(() => {
               <span>Liquidity ≤5c of mid</span>
             </button>
             <span class="delta">{{ liqLog ? 'log10' : 'linear' }}</span>
-            <span class="sub">Bid/ask size · walk to cursor · Σ sizes priced within mid±5¢ · mid=(bid+ask)/2 · shares</span>
+            <span class="sub">Bid/ask {{ sizeUnit === 'usd' ? 'notional' : 'size' }} · walk to cursor · Σ {{ sizeUnit === 'usd' ? 'price×size' : 'sizes' }} priced within mid±5¢ · mid=(bid+ask)/2 {{ sizeUnit === 'usd' ? '· USD' : '· shares' }}</span>
           </figcaption>
           <canvas
             v-show="!isCollapsed(panelKey(venue.key, 'liq'))"
@@ -978,8 +1026,8 @@ onUnmounted(() => {
             <tr>
               <th scope="col">Venue</th>
               <th scope="col">Outcome</th>
-              <th scope="col">Depth5 {{ preWindowLabel }}</th>
-              <th scope="col">Depth5 {{ postWindowLabel }}</th>
+              <th scope="col">Depth5 {{ preWindowLabel }} ({{ sizeUnit === 'usd' ? 'USD' : 'shares' }})</th>
+              <th scope="col">Depth5 {{ postWindowLabel }} ({{ sizeUnit === 'usd' ? 'USD' : 'shares' }})</th>
               <th scope="col">$500 buy slip {{ preWindowLabel }}</th>
               <th scope="col">$500 buy slip {{ postWindowLabel }}</th>
             </tr>
@@ -988,8 +1036,8 @@ onUnmounted(() => {
             <tr v-for="row in summaryRows" :key="row.key">
               <td>{{ row.venue }}</td>
               <td>{{ row.outcome }}</td>
-              <td>{{ fmtMedian(row.depthPre) }}</td>
-              <td>{{ fmtMedian(row.depthPost) }}</td>
+              <td>{{ sizeUnit === 'usd' ? (row.depthPre === null ? '—' : formatUnit(row.depthPre, 'usd')) : fmtMedian(row.depthPre) }}</td>
+              <td>{{ sizeUnit === 'usd' ? (row.depthPost === null ? '—' : formatUnit(row.depthPost, 'usd')) : fmtMedian(row.depthPost) }}</td>
               <td>{{ fmtMedian(row.slipPre, 'c') }}</td>
               <td>{{ fmtMedian(row.slipPost, 'c') }}</td>
             </tr>

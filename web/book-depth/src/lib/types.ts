@@ -2,6 +2,8 @@ export type Outcome = 'home_win' | 'draw' | 'away_win';
 
 export type VenueKey = 'polymarket' | 'hyperliquid';
 
+export type SizeUnit = 'usd' | 'shares';
+
 export interface SlipEntry {
   avg: number | null;
   slip: number | null;

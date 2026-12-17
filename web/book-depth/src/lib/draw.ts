@@ -1,5 +1,5 @@
 import { chartPalette } from './palette';
-import type { Frame, SlipEntry } from './types';
+import type { Frame, SizeUnit, SlipEntry } from './types';
 
 export const SLIP_SIZES = ['10', '100', '500', '1000'] as const;
 
@@ -27,6 +27,14 @@ export function formatSize(value: number): string {
     return `${sign}${text}k`;
   }
   return `${sign}${Math.round(abs).toString()}`;
+}
+
+function levelValue(price: number, size: number, unit: SizeUnit): number {
+  return unit === 'usd' ? price * size : size;
+}
+
+export function formatUnit(value: number, unit: SizeUnit): string {
+  return unit === 'usd' ? `$${formatSize(value)}` : formatSize(value);
 }
 
 function prep(canvas: HTMLCanvasElement): CtxSize | null {
@@ -145,8 +153,12 @@ function labelShadeBand(
   ctx.textAlign = 'left';
 }
 
-/** Depth map: price 0..1 on x, cumulative size from best bid/ask on y. */
-export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): void {
+/** Depth map: price 0..1 on x, cumulative value (shares or notional USD) from best bid/ask on y. */
+export function drawDepthMap(
+  canvas: HTMLCanvasElement,
+  frame: Frame | null,
+  unit: SizeUnit = 'shares',
+): void {
   const prepared = prep(canvas);
   if (!prepared) return;
   const { ctx, w, h } = prepared;
@@ -164,8 +176,8 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
 
   const asks = [...frame.asks].sort((a, b) => a[0] - b[0]);
   const bids = [...frame.bids].sort((a, b) => b[0] - a[0]);
-  const askTotal = asks.reduce((sum, [, size]) => sum + size, 0);
-  const bidTotal = bids.reduce((sum, [, size]) => sum + size, 0);
+  const askTotal = asks.reduce((sum, [price, size]) => sum + levelValue(price, size, unit), 0);
+  const bidTotal = bids.reduce((sum, [price, size]) => sum + levelValue(price, size, unit), 0);
   const ymax = Math.max(askTotal, bidTotal, 1);
 
   const x = (price: number): number => plot.x0 + clipPrice(price) * plotW;
@@ -184,7 +196,7 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
     ctx.fillStyle = p.muted;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    ctx.fillText(formatSize(ymax * frac), plot.x0 - 5, gy);
+    ctx.fillText(formatUnit(ymax * frac, unit), plot.x0 - 5, gy);
   }
 
   // X ticks at 0, .25, .5, .75, 1.
@@ -214,7 +226,7 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
     const points: Array<[number, number]> = [[levels[0][0], 0]];
     let cum = 0;
     for (const [price, size] of levels) {
-      cum += size;
+      cum += levelValue(price, size, unit);
       points.push([price, cum]);
     }
     ctx.beginPath();
@@ -472,16 +484,16 @@ export interface Liquidity5c {
   ask: number;
 }
 
-/** Size within 5c of mid per side; null when mid is missing. */
-export function liquidityWithin5c(frame: Frame): Liquidity5c | null {
+/** Value within 5c of mid per side; null when mid is missing. */
+export function liquidityWithin5c(frame: Frame, unit: SizeUnit = 'shares'): Liquidity5c | null {
   if (frame.mid === null) return null;
   let bid = 0;
   for (const [price, size] of frame.bids) {
-    if (price >= frame.mid - 0.05) bid += size;
+    if (price >= frame.mid - 0.05) bid += levelValue(price, size, unit);
   }
   let ask = 0;
   for (const [price, size] of frame.asks) {
-    if (price <= frame.mid + 0.05) ask += size;
+    if (price <= frame.mid + 0.05) ask += levelValue(price, size, unit);
   }
   return { bid, ask };
 }
@@ -748,16 +760,17 @@ export function drawSpread(
   );
 }
 
-/** Liquidity ≤5c of mid (bid/ask shares) walk over frames 0…uptoIndex; optional log10 y; optional HT band shade. */
+/** Liquidity ≤5c of mid (bid/ask value in chosen unit) walk over frames 0…uptoIndex; optional log10 y; optional HT band shade. */
 export function drawLiquidity(
   canvas: HTMLCanvasElement,
   frames: Frame[],
   uptoIndex: number,
   logScale: boolean,
   shade: readonly [number, number] | null = null,
+  unit: SizeUnit = 'shares',
 ): void {
   const p = chartPalette();
-  const liq = frames.map((f) => liquidityWithin5c(f));
+  const liq = frames.map((f) => liquidityWithin5c(f, unit));
   drawTimeSeries(
     canvas,
     frames,
@@ -775,7 +788,7 @@ export function drawLiquidity(
       },
     ],
     logScale,
-    formatSize,
+    (v) => formatUnit(v, unit),
     null,
     shade,
   );
