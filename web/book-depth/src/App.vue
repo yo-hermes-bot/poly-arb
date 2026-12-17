@@ -2,12 +2,10 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { Frame, GameData, Outcome, VenueKey } from './lib/types';
 import {
-  drawDepthChange,
   drawDepthMap,
   drawLiquidity,
   drawSlippage,
   drawSpread,
-  formatSigned,
   formatSize,
   liquidityWithin5c,
 } from './lib/draw';
@@ -79,7 +77,7 @@ function setCanvasRef(key: string): (el: Element | null) => void {
   };
 }
 
-const PANEL_KEYS = ['depth', 'slip', 'change', 'spread', 'liq'] as const;
+const PANEL_KEYS = ['depth', 'slip', 'spread', 'liq'] as const;
 type PanelKey = (typeof PANEL_KEYS)[number];
 
 const collapsedPanels = ref<Record<string, boolean>>({});
@@ -126,12 +124,6 @@ const maxIndex = computed<number>(() => {
 
 const tSec = computed<number>(() => tMin.value + tIndex.value * frameStep.value);
 
-const baselineIndex = computed<number>(() => {
-  const step = frameStep.value > 0 ? frameStep.value : 5;
-  const idx = Math.round((0 - tMin.value) / step);
-  return Math.min(Math.max(0, idx), maxIndex.value);
-});
-
 const gameTitle = computed<string>(() => {
   if (game.value?.title) return game.value.title;
   return GAMES.find((g) => g.slug === slug.value)?.title ?? slug.value;
@@ -167,10 +159,6 @@ function framesFor(venueKey: VenueKey): Frame[] {
 
 function frameAt(venueKey: VenueKey, index: number): Frame | null {
   return framesFor(venueKey)[index] ?? null;
-}
-
-function baselineFrameAt(venueKey: VenueKey): Frame | null {
-  return frameAt(venueKey, baselineIndex.value);
 }
 
 function fmtPrice(value: number | null): string {
@@ -243,15 +231,6 @@ function readoutFor(venueKey: VenueKey): Readout {
   };
 }
 
-function depthDeltaLabel(venueKey: VenueKey): string {
-  const frame = frameAt(venueKey, tIndex.value);
-  const base = baselineFrameAt(venueKey);
-  if (!frame || !base) return 'Δ depth5 vs KO: —';
-  const delta =
-    frame.depth5_bid + frame.depth5_ask - (base.depth5_bid + base.depth5_ask);
-  return `Δ depth5 vs KO: ${formatSigned(delta)}`;
-}
-
 function median(values: number[]): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -314,15 +293,11 @@ function drawAll(): void {
   for (const venue of VENUES) {
     const depthCanvas = canvasEls.value[`${venue.key}-depth`];
     const slipCanvas = canvasEls.value[`${venue.key}-slip`];
-    const changeCanvas = canvasEls.value[`${venue.key}-change`];
     const spreadCanvas = canvasEls.value[`${venue.key}-spread`];
     const liqCanvas = canvasEls.value[`${venue.key}-liq`];
     const frame = frameAt(venue.key, tIndex.value);
     if (depthCanvas) drawDepthMap(depthCanvas, frame);
     if (slipCanvas) drawSlippage(slipCanvas, framesFor(venue.key), tIndex.value);
-    if (changeCanvas) {
-      drawDepthChange(changeCanvas, frame, baselineFrameAt(venue.key));
-    }
     if (spreadCanvas) {
       drawSpread(
         spreadCanvas,
@@ -710,34 +685,11 @@ onUnmounted(() => {
             <button
               type="button"
               class="panel-toggle"
-              :aria-expanded="!isCollapsed(panelKey(venue.key, 'change'))"
-              @click="togglePanel(panelKey(venue.key, 'change'))"
-            >
-              <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'change')) ? '▸' : '▾' }}</span>
-              <span>Depth change since KO (1c bins)</span>
-            </button>
-            <span class="delta">{{ depthDeltaLabel(venue.key) }}</span>
-            <span class="sub">Bin size now − at KO (t=0) · Δdepth5 = ≤5¢-of-mid total Δ</span>
-          </figcaption>
-          <canvas
-            v-show="!isCollapsed(panelKey(venue.key, 'change'))"
-            :ref="setCanvasRef(`${venue.key}-change`)"
-            class="chart change"
-            role="img"
-            :aria-label="`${venue.short} depth change since kickoff for ${outcomeLabel}`"
-          ></canvas>
-        </figure>
-
-        <figure class="panel">
-          <figcaption>
-            <button
-              type="button"
-              class="panel-toggle"
               :aria-expanded="!isCollapsed(panelKey(venue.key, 'spread'))"
               @click="togglePanel(panelKey(venue.key, 'spread'))"
             >
               <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'spread')) ? '▸' : '▾' }}</span>
-              <span>Spread (cents) — ask − bid, −600…+600s</span>
+              <span>Spread (cents) — ask − bid · walk to cursor</span>
             </button>
             <span v-if="spreadCap10" class="delta">off >10c</span>
             <span class="sub">{{ spreadCap10 ? '(best ask − best bid)×100¢ of held book at t · >10¢ excluded, dotted = cut-off' : '(best ask − best bid)×100¢ of held book at t · not a 5s aggregate' }}</span>
@@ -760,7 +712,7 @@ onUnmounted(() => {
               @click="togglePanel(panelKey(venue.key, 'liq'))"
             >
               <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'liq')) ? '▸' : '▾' }}</span>
-              <span>Liquidity ≤5c of mid — bid/ask size, −600…+600s</span>
+              <span>Liquidity ≤5c of mid — bid/ask size · walk to cursor</span>
             </button>
             <span class="delta">{{ liqLog ? 'log10' : 'linear' }}</span>
             <span class="sub">Σ sizes priced within mid±5¢ · mid=(bid+ask)/2 · shares</span>

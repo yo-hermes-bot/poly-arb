@@ -39,11 +39,6 @@ export function formatSize(value: number): string {
   return `${sign}${Math.round(abs).toString()}`;
 }
 
-export function formatSigned(value: number): string {
-  if (value > 0) return `+${formatSize(value)}`;
-  return formatSize(value);
-}
-
 function prep(canvas: HTMLCanvasElement): CtxSize | null {
   const rect = canvas.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) return null;
@@ -495,10 +490,14 @@ function drawTimeSeries(
   if (plotW <= 0 || dataPlotH <= 0) return;
   const dataPlot: Plot = { x0: plot.x0, y0: dataY0, x1: plot.x1, y1: plot.y1 };
 
+  const cursorIndex = Math.min(Math.max(0, uptoIndex), frames.length - 1);
+
   let minVal = Number.POSITIVE_INFINITY;
   let maxVal = Number.NEGATIVE_INFINITY;
   for (const def of seriesDefs) {
-    for (const value of def.values) {
+    for (let i = 0; i < def.values.length; i += 1) {
+      if (i > cursorIndex) break;
+      const value = def.values[i];
       if (value === null || !Number.isFinite(value)) continue;
       if (value < minVal) minVal = value;
       if (value > maxVal) maxVal = value;
@@ -594,9 +593,6 @@ function drawTimeSeries(
     ctx.fillText(tick === 0 ? 'KO' : `${tick}`, x(tick), plot.y1 + 5);
   }
 
-  const cursorIndex = Math.min(Math.max(0, uptoIndex), frames.length - 1);
-  const cursorFrame = frames[cursorIndex];
-
   ctx.save();
   ctx.beginPath();
   ctx.rect(dataPlot.x0, dataPlot.y0, plotW, dataPlotH);
@@ -608,6 +604,7 @@ function drawTimeSeries(
     let penDown = false;
     ctx.beginPath();
     def.values.forEach((value, i) => {
+      if (i > cursorIndex) return;
       if (value === null || !Number.isFinite(value)) {
         penDown = false;
         return;
@@ -624,25 +621,6 @@ function drawTimeSeries(
     ctx.stroke();
   }
 
-  // Cursor at the current frame.
-  if (cursorFrame) {
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 3]);
-    ctx.beginPath();
-    ctx.moveTo(x(cursorFrame.t), dataPlot.y0);
-    ctx.lineTo(x(cursorFrame.t), dataPlot.y1);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    for (const def of seriesDefs) {
-      const value = def.values[cursorIndex];
-      if (value === null || value === undefined || !Number.isFinite(value)) continue;
-      ctx.beginPath();
-      ctx.arc(x(cursorFrame.t), yFor(value), 2.6, 0, Math.PI * 2);
-      ctx.fillStyle = def.color;
-      ctx.fill();
-    }
-  }
   ctx.restore();
   ctx.setLineDash([]);
   if (cutoffLabel !== null) {
@@ -651,7 +629,7 @@ function drawTimeSeries(
   ctx.textAlign = 'left';
 }
 
-/** Spread (cents) over the full −600…+600s window; values above capCents excluded (null), not clamped. */
+/** Spread (cents) walk over frames 0…uptoIndex on the −600…+600s axis; values above capCents excluded (null), not clamped. */
 export function drawSpread(
   canvas: HTMLCanvasElement,
   frames: Frame[],
@@ -659,11 +637,11 @@ export function drawSpread(
   capCents: number | null = null,
 ): void {
   let excluded = 0;
-  const values = frames.map((f) => {
+  const values = frames.map((f, i) => {
     const value = spreadCents(f);
     if (value === null || capCents === null) return value;
     if (value > capCents) {
-      excluded += 1;
+      if (i <= Math.min(uptoIndex, frames.length - 1)) excluded += 1;
       return null;
     }
     return value;
@@ -681,7 +659,7 @@ export function drawSpread(
   );
 }
 
-/** Liquidity ≤5c of mid (bid/ask shares) over the full window; optional log10 y. */
+/** Liquidity ≤5c of mid (bid/ask shares) walk over frames 0…uptoIndex; optional log10 y. */
 export function drawLiquidity(
   canvas: HTMLCanvasElement,
   frames: Frame[],
@@ -708,105 +686,4 @@ export function drawLiquidity(
     logScale,
     formatSize,
   );
-}
-
-function aggregateBins(levels: Array<[number, number]>): number[] {
-  const bins = new Array<number>(100).fill(0);
-  for (const [price, size] of levels) {
-    if (!Number.isFinite(price) || !Number.isFinite(size)) continue;
-    const idx = Math.min(99, Math.max(0, Math.floor(price * 100)));
-    bins[idx] += size;
-  }
-  return bins;
-}
-
-/** Depth change since KO: 1c bins, diverging delta vs baseline (t=0) frame. */
-export function drawDepthChange(
-  canvas: HTMLCanvasElement,
-  frame: Frame | null,
-  baseline: Frame | null,
-): void {
-  const prepared = prep(canvas);
-  if (!prepared) return;
-  const { ctx, w, h } = prepared;
-
-  if (!frame || (frame.bids.length === 0 && frame.asks.length === 0)) {
-    drawEmpty(ctx, w, h);
-    return;
-  }
-
-  const cur = aggregateBins([...frame.bids, ...frame.asks]);
-  const base = baseline ? aggregateBins([...baseline.bids, ...baseline.asks]) : new Array<number>(100).fill(0);
-
-  let domMin = 99;
-  let domMax = 0;
-  for (let i = 0; i < 100; i += 1) {
-    if ((cur[i] ?? 0) > 0 || (base[i] ?? 0) > 0) {
-      if (i < domMin) domMin = i;
-      if (i > domMax) domMax = i;
-    }
-  }
-  if (domMin > domMax) {
-    drawEmpty(ctx, w, h);
-    return;
-  }
-  domMin = Math.max(0, domMin - 5);
-  domMax = Math.min(99, domMax + 5);
-
-  const plot: Plot = { x0: 46, y0: 12, x1: w - 10, y1: h - 24 };
-  const plotW = plot.x1 - plot.x0;
-  const plotH = plot.y1 - plot.y0;
-  if (plotW <= 0 || plotH <= 0) return;
-
-  const binCount = domMax - domMin + 1;
-  const barW = plotW / binCount;
-
-  let maxAbs = 1;
-  const deltas: number[] = [];
-  for (let i = domMin; i <= domMax; i += 1) {
-    const delta = (cur[i] ?? 0) - (base[i] ?? 0);
-    deltas.push(delta);
-    if (Math.abs(delta) > maxAbs) maxAbs = Math.abs(delta);
-  }
-
-  const zeroY = plot.y0 + plotH / 2;
-  const yFor = (value: number): number => zeroY - (value / maxAbs) * (plotH / 2);
-
-  ctx.font = FONT_SMALL;
-  for (const value of [maxAbs, maxAbs / 2, 0, -maxAbs / 2, -maxAbs]) {
-    const gy = yFor(value);
-    ctx.strokeStyle = value === 0 ? '#475569' : GRID;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(plot.x0, gy);
-    ctx.lineTo(plot.x1, gy);
-    ctx.stroke();
-    ctx.fillStyle = TEXT;
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(formatSigned(value), plot.x0 - 5, gy);
-  }
-
-  deltas.forEach((delta, i) => {
-    if (delta === 0) return;
-    const bx = plot.x0 + i * barW;
-    const by = yFor(delta);
-    const top = Math.min(zeroY, by);
-    const height = Math.max(1, Math.abs(zeroY - by));
-    ctx.fillStyle = delta > 0 ? '#34d399' : '#f87171';
-    ctx.fillRect(bx, top, Math.max(1, barW - 0.5), height);
-  });
-
-  ctx.textBaseline = 'top';
-  ctx.fillStyle = TEXT;
-  const labels: Array<[number, string, CanvasTextAlign]> = [
-    [plot.x0, (domMin / 100).toFixed(2), 'left'],
-    [(plot.x0 + plot.x1) / 2, (((domMin + domMax + 1) / 2) / 100).toFixed(2), 'center'],
-    [plot.x1, ((domMax + 1) / 100).toFixed(2), 'right'],
-  ];
-  for (const [lx, text, align] of labels) {
-    ctx.textAlign = align;
-    ctx.fillText(text, lx, plot.y1 + 5);
-  }
-  ctx.textAlign = 'left';
 }

@@ -59,6 +59,9 @@ of kept/dropped games before any downstream use of the filtered set.
 | 18 | Composite lib 1080p + drop depth-change panel, export only (subagent A) | `src/lib/export.ts`: `EXPORT_WIDTH=1080`, `EXPORT_HEIGHT=1920`, `PANELS` without `change` (depth/slip/spread/liq), layout+fonts ×1.5 per Part 6 contract; `tsc --noEmit` clean | `020e6df` |
 | 19 | App export wiring: bitrate bump (subagent B) | `src/App.vue`: `videoBitsPerSecond` 5_000_000→12_000_000 only; page depth-change panel/draw untouched; `npm run build` passes (orchestrator runs) | `020e6df` |
 | 20 | Verify: build + agent-browser 1080p export run (orchestrator) | Blob >0 bytes, probed video 1080×1920 + expected MIME, 8 panels / no `Depth change since KO` label in composite, page still 10 canvases, button restored, screenshot; checklist clean | `020e6df` |
+| 21 | `draw.ts`: walk semantics + delete depth-change code (subagent A) | `drawTimeSeries` draws 0…cursor only, y-domain from walked values, cursor line/dots removed; `drawSpread` cap-excluded count walked-only; `drawDepthChange`/`aggregateBins`/`formatSigned` deleted; `tsc --noEmit` clean | — |
+| 22 | App: remove depth-change panel (subagent B) | `src/App.vue`: figure, `drawDepthChange`/`formatSigned` imports, `PANEL_KEYS` entry, `baselineIndex`/`baselineFrameAt`/`depthDeltaLabel`, `drawAll` change block gone; spread/liq titles say walk-to-cursor; `src/style.css`: `canvas.chart.change` gone. No other panel touched | — |
+| 23 | Verify: build + agent-browser (orchestrator) | Page 8 canvases, no depth-change text/aria; at KO−1m spread+liq lines end at cursor with future blank, full at end; export run 1080×1920 walks; screenshots; checklist clean | — |
 
 ## Touched files (verified against working tree)
 
@@ -76,7 +79,10 @@ of kept/dropped games before any downstream use of the filtered set.
 | `adr/004-video-export.md` | new | Part 5 decisions D20-D22 |
 | `adr/005-video-export-1080p.md` | new | Part 6 decisions D23-D25 (supersedes D20 size/panels, D22 bitrate) |
 | `web/book-depth/src/lib/export.ts` | new | Part 5 composite canvas + MIME helpers (no Vue import); Part 6: 1080×1920, 4 panels/venue |
-| `web/book-depth/src/App.vue` | yes | Part 6: export bitrate only (page panels unchanged) |
+| `web/book-depth/src/App.vue` | yes | Part 6: export bitrate only (page panels unchanged); Part 7: depth-change panel removed, walk titles |
+| `adr/006-depth-change-removal-walk.md` | new | Part 7 decisions D27-D29 |
+| `web/book-depth/src/lib/draw.ts` | yes | Part 7: drawTimeSeries walk; drawDepthChange/aggregateBins/formatSigned deleted |
+| `web/book-depth/src/style.css` | yes | Part 7: `canvas.chart.change` rule removed |
 | `script/book_audit/frames.py` | new | frame extraction (Part 2 Task 6) |
 | `web/book-depth/package.json` (+vite/vue/ts configs) | new | Vue app scaffold |
 | `web/book-depth/src/**` | new | synced depth/slippage/delta panels + Part 3 spread/liquidity panels |
@@ -310,6 +316,33 @@ Part 6 results (2026-12-17, orchestrator integration):
   50→100 max; tick loop already advances 2 frames/tick at 100×, no logic change).
   Verified: build OK; agent-browser — selector lists 100×, 2.1s play at 100×
   advanced KO→KO+03:30 (210 game-s).
+
+## Part 7 — Remove depth-change chart; spread/liq walk (added 2026-12-17, human go)
+
+Human request: (1) remove depthchange chart, (2) make spread and liquidity
+animate similar to slippage, aka a walk.
+
+Orchestration: supreme orchestrator (spec/ADR, integration, verify, commit/PR,
+never merge); subagent A = `draw.ts`, subagent B = `App.vue`+`style.css`
+(disjoint files, contracts D27-D29).
+
+| # | Decision | Value |
+|---|---|---|
+| D27 | Depth-change removal | Whole chart deleted from page (Part 6 already removed it from export): figure, canvas, `drawDepthChange`, `aggregateBins`, `formatSigned`, `baselineIndex`/`baselineFrameAt`/`depthDeltaLabel`, `canvas.chart.change` CSS. Page goes 10→8 canvases. Summary table depth5 medians stay (not the chart) |
+| D28 | Walk semantics (supersedes D14 full-series draw + D16 full-series y-domain) | `drawTimeSeries` (spread+liq only) draws indices `0…cursor` only, like slippage history-to-cursor. X domain stays fixed −600…+600 (axes/KO grid unchanged, future x-space blank); y-domain from walked values only; cursor dashed line + dots removed (line endpoint is at cursor). Spread `>10c` strip counts walked exclusions only |
+| D29 | Unchanged | Signatures `drawSpread(canvas,frames,upto,cap)` / `drawLiquidity(canvas,frames,upto,log)`, readouts (current frame), `>10c` toggle, log toggle, export 1080p composite (inherits walk for free) |
+
+Part 7 results (2026-12-17, orchestrator integration):
+
+- Subagents A/B landed per contract; diffs reviewed. `tsc --noEmit` + build OK.
+- Verified: agent-browser on 4173 — page 8/8 canvases, no depth-change
+  text/aria; pixel probe at KO−1m: PM spread/liq colored pixels right of
+  cursor = 0 (left 233/635/820), at KO+10:00 right side populated
+  (1989/668/1081). Screenshots `/tmp/opencode/book029-part7-{spread-walk-ko1m,export-frame}.png`
+  (export frame KO−08:35: spread/liq/slippage all short walks from left).
+- Export run: MP4 blob 2,055,683 bytes (`video/mp4;codecs=avc1`), probed
+  1080×1920, button restored, no errors.
+- `ruff format .` + `ruff check .` + `ty check` + `git diff --check` clean.
 
 ## Verification commands (offline-equivalent after Gamma cache)
 

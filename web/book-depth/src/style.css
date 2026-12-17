@@ -272,10 +272,6 @@ canvas.chart {
   border-radius: 6px;
 }
 
-canvas.chart.change {
-  height: 160px;
-}
-
 .placeholder {
   color: #94a3b8;
   border: 1px dashed #334155;
