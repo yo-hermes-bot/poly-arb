@@ -56,9 +56,9 @@ of kept/dropped games before any downstream use of the filtered set.
 | 15 | Composite canvas lib `src/lib/export.ts` (subagent A) | `drawComposite`/`pickVideoMimeType`/`videoExtension` per contract below; `tsc --noEmit` clean | `519a00e` |
 | 16 | App export wiring: button, recorder loop, download (subagent B) | `Export video`→progress/Cancel, ~24s fixed pace, position restored, inline error if unsupported; `npm run build` passes | `519a00e` |
 | 17 | Verify: build + agent-browser export run (orchestrator) | Blob >0 bytes with expected MIME, button state restored, screenshot; checklist clean | `519a00e` |
-| 18 | Composite lib 1080p + drop depth-change panel, export only (subagent A) | `src/lib/export.ts`: `EXPORT_WIDTH=1080`, `EXPORT_HEIGHT=1920`, `PANELS` without `change` (depth/slip/spread/liq), layout+fonts ×1.5 per Part 6 contract; `tsc --noEmit` clean | — |
-| 19 | App export wiring: bitrate bump (subagent B) | `src/App.vue`: `videoBitsPerSecond` 5_000_000→12_000_000 only; page depth-change panel/draw untouched; `npm run build` passes (orchestrator runs) | — |
-| 20 | Verify: build + agent-browser 1080p export run (orchestrator) | Blob >0 bytes, probed video 1080×1920 + expected MIME, 8 panels / no `Depth change since KO` label in composite, page still 10 canvases, button restored, screenshot; checklist clean | — |
+| 18 | Composite lib 1080p + drop depth-change panel, export only (subagent A) | `src/lib/export.ts`: `EXPORT_WIDTH=1080`, `EXPORT_HEIGHT=1920`, `PANELS` without `change` (depth/slip/spread/liq), layout+fonts ×1.5 per Part 6 contract; `tsc --noEmit` clean | `020e6df` |
+| 19 | App export wiring: bitrate bump (subagent B) | `src/App.vue`: `videoBitsPerSecond` 5_000_000→12_000_000 only; page depth-change panel/draw untouched; `npm run build` passes (orchestrator runs) | `020e6df` |
+| 20 | Verify: build + agent-browser 1080p export run (orchestrator) | Blob >0 bytes, probed video 1080×1920 + expected MIME, 8 panels / no `Depth change since KO` label in composite, page still 10 canvases, button restored, screenshot; checklist clean | `020e6df` |
 
 ## Touched files (verified against working tree)
 
