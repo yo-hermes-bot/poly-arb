@@ -50,6 +50,9 @@ of kept/dropped games before any downstream use of the filtered set.
 | 9 | Part 2 checkpoint: human reviews animation before any liquidity conclusion | STOP after PR update | — |
 | 10 | Spread + liquidity≤5¢ panels (PM\|HL, −600…+600s) | `web/book-depth/src/lib/draw.ts` + `src/App.vue`; split bid/ask liquidity lines, log toggle, cursor readout | `96c5235` |
 | 11 | Verify: build + agent-browser drive-through (orchestrator) | Screenshots KO−1m/KO/KO+5m linear+log, 10 canvases painted, readout spot-check vs JSON | `96c5235` |
+| 12 | Frame extraction for 6 span-pass games (`frames.py` KEPT_SLUGS 5→11) | 6 new JSONs × 241 frames, toml mapping chains pass, 72/72 coverage gate, summary 198 rows | — |
+| 13 | App: +6 game selector entries, +20×/50× speeds | `web/book-depth/src/App.vue` GAMES/SPEEDS; build passes | — |
+| 14 | Verify: build + agent-browser (orchestrator) | New-game switch + 20×/50× advance measured, screenshots, readout vs JSON | — |
 
 ## Touched files (verified against working tree)
 
@@ -67,7 +70,8 @@ of kept/dropped games before any downstream use of the filtered set.
 | `script/book_audit/frames.py` | new | frame extraction (Part 2 Task 6) |
 | `web/book-depth/package.json` (+vite/vue/ts configs) | new | Vue app scaffold |
 | `web/book-depth/src/**` | new | synced depth/slippage/delta panels + Part 3 spread/liquidity panels |
-| `web/book-depth/public/data/<slug>.json` x5 | new | generated frames (`.gitignore` exception needed: root `*.json`) |
+| `web/book-depth/public/data/<slug>.json` x11 | new | generated frames (`.gitignore` exception needed: root `*.json`); x5 Part 2 + x6 Part 4 |
+| `analytics/book-depth-summary.csv` | new | generated frame summary (90 rows Part 2 → 198 rows Part 4) |
 | `data/book/venue=hyperliquid/**/*.parquet` | yes | read-only |
 
 ## Key constants
@@ -171,6 +175,19 @@ Part 3 results (2026-12-17):
   `uel-cel1-bou-2026-11-26` (−746s). Post side never binds (last ≥ +3591s in all 11);
   HL mapping/coverage for the 6 is a separate gate before animation use.
 - Task 9 (Part 2 liquidity conclusion) still open — Part 3 draws no conclusion.
+
+## Part 4 — Add all span-pass games + 20×/50× speeds (added 2026-12-17, human go)
+
+Human request: add all 6 other span-pass games (Part 3 scan) to the app; add 20× and
+50× playback speeds.
+
+Locked decisions:
+
+| # | Decision | Value |
+|---|---|---|
+| D17 | Games in app | 5 → 11, appending `unl-geo-hun-2026-11-14`, `ucl-slp-vil-2026-11-25`, `ucl-spo-mnu-2026-11-25`, `ucl-psg-rom-2026-11-25`, `uel-cel1-bou-2026-11-26`, `uel-oly-mil1-2026-11-26` (existing order/default unchanged). HL mapping via existing toml pairs in `script/arb_exec/` (all 36 PM tokens present); pre-check 2026-12-17: 72/72 assets pass coverage gate (PM first −613…−1416s, HL first −615…−1572s) |
+| D18 | Pipeline | `KEPT_SLUGS` in `script/book_audit/frames.py` 5→11; regenerate all JSONs (existing 5 must stay byte-identical) + summary CSV (90→198 rows). No contract/schema change |
+| D19 | Speeds | `SPEEDS = [0.5, 1, 2, 4, 10, 20, 50]`; tick logic unchanged (reads `speed.value` live each 100ms; 50× = 1 frame/tick) |
 
 ## Verification commands (offline-equivalent after Gamma cache)
 
