@@ -393,6 +393,259 @@ export function drawSlippage(
   ctx.textAlign = 'left';
 }
 
+/** Ask minus bid spread in cents, or null when either best level is missing. */
+export function spreadCents(frame: Frame): number | null {
+  if (frame.best_bid === null || frame.best_ask === null) return null;
+  return (frame.best_ask - frame.best_bid) * 100;
+}
+
+export interface Liquidity5c {
+  bid: number;
+  ask: number;
+}
+
+/** Size within 5c of mid per side; null when mid is missing. */
+export function liquidityWithin5c(frame: Frame): Liquidity5c | null {
+  if (frame.mid === null) return null;
+  let bid = 0;
+  for (const [price, size] of frame.bids) {
+    if (price >= frame.mid - 0.05) bid += size;
+  }
+  let ask = 0;
+  for (const [price, size] of frame.asks) {
+    if (price <= frame.mid + 0.05) ask += size;
+  }
+  return { bid, ask };
+}
+
+interface SeriesDef {
+  values: Array<number | null>;
+  color: string;
+  label: string;
+}
+
+function drawTimeSeries(
+  canvas: HTMLCanvasElement,
+  frames: Frame[],
+  uptoIndex: number,
+  seriesDefs: SeriesDef[],
+  logScale: boolean,
+  formatY: (value: number) => string,
+): void {
+  const prepared = prep(canvas);
+  if (!prepared) return;
+  const { ctx, w, h } = prepared;
+
+  if (frames.length === 0) {
+    drawEmpty(ctx, w, h);
+    return;
+  }
+
+  const plot: Plot = {
+    x0: 52,
+    y0: seriesDefs.length > 1 ? 24 : 12,
+    x1: w - 10,
+    y1: h - 24,
+  };
+  const plotW = plot.x1 - plot.x0;
+  const plotH = plot.y1 - plot.y0;
+  if (plotW <= 0 || plotH <= 0) return;
+
+  let minVal = Number.POSITIVE_INFINITY;
+  let maxVal = Number.NEGATIVE_INFINITY;
+  for (const def of seriesDefs) {
+    for (const value of def.values) {
+      if (value === null || !Number.isFinite(value)) continue;
+      if (value < minVal) minVal = value;
+      if (value > maxVal) maxVal = value;
+    }
+  }
+  if (!Number.isFinite(maxVal)) {
+    drawEmpty(ctx, w, h);
+    return;
+  }
+  const lo = logScale || minVal >= 0 ? 0 : minVal;
+  const hi = maxVal > 0 ? maxVal : 1;
+  const tMin = frames[0].t;
+  const tMax = frames[frames.length - 1].t;
+  const span = tMax > tMin ? tMax - tMin : 1;
+  const x = (t: number): number => plot.x0 + ((t - tMin) / span) * plotW;
+  const yFor = (value: number): number => {
+    if (logScale) {
+      const denom = Math.log10(hi + 1);
+      const frac = denom > 0 ? Math.log10(Math.max(0, value) + 1) / denom : 0;
+      return plot.y1 - frac * plotH;
+    }
+    return plot.y1 - ((value - lo) / (hi - lo || 1)) * plotH;
+  };
+
+  // Legend for multi-series panels.
+  if (seriesDefs.length > 1) {
+    ctx.font = FONT_SMALL;
+    ctx.textBaseline = 'middle';
+    seriesDefs.forEach((def, i) => {
+      const lx = plot.x0 + i * 72;
+      const ly = 8;
+      ctx.strokeStyle = def.color;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(lx, ly);
+      ctx.lineTo(lx + 16, ly);
+      ctx.stroke();
+      ctx.fillStyle = TEXT;
+      ctx.textAlign = 'left';
+      ctx.fillText(def.label, lx + 20, ly + 0.5);
+    });
+  }
+
+  // Y grid.
+  ctx.font = FONT_SMALL;
+  let yTicks: number[];
+  if (logScale) {
+    yTicks = [0];
+    for (let p = 0; ; p += 1) {
+      const val = 10 ** p;
+      if (val > hi) break;
+      yTicks.push(val);
+    }
+  } else {
+    yTicks = [lo, (lo + hi) / 2, hi];
+  }
+  for (const tick of yTicks) {
+    const gy = yFor(tick);
+    ctx.strokeStyle = GRID;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(plot.x0, gy);
+    ctx.lineTo(plot.x1, gy);
+    ctx.stroke();
+    ctx.fillStyle = TEXT;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(formatY(tick), plot.x0 - 5, gy);
+  }
+  if (!logScale && lo < 0) {
+    ctx.strokeStyle = TEXT;
+    ctx.beginPath();
+    ctx.moveTo(plot.x0, yFor(0));
+    ctx.lineTo(plot.x1, yFor(0));
+    ctx.stroke();
+  }
+
+  // X grid: tMin, KO, tMax.
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  for (const tick of [tMin, 0, tMax]) {
+    if (tick < tMin || tick > tMax) continue;
+    ctx.strokeStyle = GRID;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x(tick), plot.y0);
+    ctx.lineTo(x(tick), plot.y1);
+    ctx.stroke();
+    ctx.fillStyle = TEXT;
+    ctx.fillText(tick === 0 ? 'KO' : `${tick}`, x(tick), plot.y1 + 5);
+  }
+
+  const cursorIndex = Math.min(Math.max(0, uptoIndex), frames.length - 1);
+  const cursorFrame = frames[cursorIndex];
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(plot.x0, plot.y0, plotW, plotH);
+  ctx.clip();
+
+  for (const def of seriesDefs) {
+    ctx.strokeStyle = def.color;
+    ctx.lineWidth = 1.5;
+    let penDown = false;
+    ctx.beginPath();
+    def.values.forEach((value, i) => {
+      if (value === null || !Number.isFinite(value)) {
+        penDown = false;
+        return;
+      }
+      const px = x(frames[i].t);
+      const py = yFor(value);
+      if (!penDown) {
+        ctx.moveTo(px, py);
+        penDown = true;
+      } else {
+        ctx.lineTo(px, py);
+      }
+    });
+    ctx.stroke();
+  }
+
+  // Cursor at the current frame.
+  if (cursorFrame) {
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(x(cursorFrame.t), plot.y0);
+    ctx.lineTo(x(cursorFrame.t), plot.y1);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    for (const def of seriesDefs) {
+      const value = def.values[cursorIndex];
+      if (value === null || value === undefined || !Number.isFinite(value)) continue;
+      ctx.beginPath();
+      ctx.arc(x(cursorFrame.t), yFor(value), 2.6, 0, Math.PI * 2);
+      ctx.fillStyle = def.color;
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+  ctx.setLineDash([]);
+  ctx.textAlign = 'left';
+}
+
+/** Spread (cents) over the full −600…+600s window, cursor at current frame. */
+export function drawSpread(
+  canvas: HTMLCanvasElement,
+  frames: Frame[],
+  uptoIndex: number,
+): void {
+  drawTimeSeries(
+    canvas,
+    frames,
+    uptoIndex,
+    [{ values: frames.map((f) => spreadCents(f)), color: '#fbbf24', label: 'spread' }],
+    false,
+    (value) => `${value.toFixed(1)}c`,
+  );
+}
+
+/** Liquidity ≤5c of mid (bid/ask shares) over the full window; optional log10 y. */
+export function drawLiquidity(
+  canvas: HTMLCanvasElement,
+  frames: Frame[],
+  uptoIndex: number,
+  logScale: boolean,
+): void {
+  const liq = frames.map((f) => liquidityWithin5c(f));
+  drawTimeSeries(
+    canvas,
+    frames,
+    uptoIndex,
+    [
+      {
+        values: liq.map((entry) => (entry === null ? null : entry.bid)),
+        color: BID_COLOR,
+        label: 'bid ≤5c',
+      },
+      {
+        values: liq.map((entry) => (entry === null ? null : entry.ask)),
+        color: ASK_COLOR,
+        label: 'ask ≤5c',
+      },
+    ],
+    logScale,
+    formatSize,
+  );
+}
+
 function aggregateBins(levels: Array<[number, number]>): number[] {
   const bins = new Array<number>(100).fill(0);
   for (const [price, size] of levels) {

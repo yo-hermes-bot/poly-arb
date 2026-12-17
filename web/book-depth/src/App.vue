@@ -4,9 +4,12 @@ import type { Frame, GameData, Outcome, VenueKey } from './lib/types';
 import {
   drawDepthChange,
   drawDepthMap,
+  drawLiquidity,
   drawSlippage,
+  drawSpread,
   formatSigned,
   formatSize,
+  liquidityWithin5c,
 } from './lib/draw';
 
 interface GameOption {
@@ -40,6 +43,7 @@ const outcome = ref<Outcome>('home_win');
 const tIndex = ref<number>(120);
 const playing = ref<boolean>(false);
 const speed = ref<number>(1);
+const liqLog = ref<boolean>(false);
 const game = ref<GameData | null>(null);
 const loading = ref<boolean>(false);
 const error = ref<string>('');
@@ -137,6 +141,9 @@ interface Readout {
   spread: string;
   depthBid: string;
   depthAsk: string;
+  liqBid: string;
+  liqAsk: string;
+  liqTotal: string;
   buy100: string;
   sell100: string;
 }
@@ -151,6 +158,9 @@ function readoutFor(venueKey: VenueKey): Readout {
       spread: '—',
       depthBid: '—',
       depthAsk: '—',
+      liqBid: '—',
+      liqAsk: '—',
+      liqTotal: '—',
       buy100: '—',
       sell100: '—',
     };
@@ -159,6 +169,7 @@ function readoutFor(venueKey: VenueKey): Readout {
     frame.best_bid !== null && frame.best_ask !== null
       ? (frame.best_ask - frame.best_bid) * 100
       : null;
+  const liq = liquidityWithin5c(frame);
   return {
     mid: fmtPrice(frame.mid),
     bid: fmtPrice(frame.best_bid),
@@ -166,6 +177,9 @@ function readoutFor(venueKey: VenueKey): Readout {
     spread: fmtCents(spread),
     depthBid: formatSize(frame.depth5_bid),
     depthAsk: formatSize(frame.depth5_ask),
+    liqBid: liq === null ? '—' : formatSize(liq.bid),
+    liqAsk: liq === null ? '—' : formatSize(liq.ask),
+    liqTotal: liq === null ? '—' : formatSize(liq.bid + liq.ask),
     buy100: slipCentsAt(frame, 'buy', '100'),
     sell100: slipCentsAt(frame, 'sell', '100'),
   };
@@ -243,12 +257,16 @@ function drawAll(): void {
     const depthCanvas = canvasEls.value[`${venue.key}-depth`];
     const slipCanvas = canvasEls.value[`${venue.key}-slip`];
     const changeCanvas = canvasEls.value[`${venue.key}-change`];
+    const spreadCanvas = canvasEls.value[`${venue.key}-spread`];
+    const liqCanvas = canvasEls.value[`${venue.key}-liq`];
     const frame = frameAt(venue.key, tIndex.value);
     if (depthCanvas) drawDepthMap(depthCanvas, frame);
     if (slipCanvas) drawSlippage(slipCanvas, framesFor(venue.key), tIndex.value);
     if (changeCanvas) {
       drawDepthChange(changeCanvas, frame, baselineFrameAt(venue.key));
     }
+    if (spreadCanvas) drawSpread(spreadCanvas, framesFor(venue.key), tIndex.value);
+    if (liqCanvas) drawLiquidity(liqCanvas, framesFor(venue.key), tIndex.value, liqLog.value);
   }
 }
 
@@ -313,7 +331,7 @@ watch(slug, (target: string) => {
 });
 
 watch(
-  [game, outcome, tIndex],
+  [game, outcome, tIndex, liqLog],
   () => {
     void nextTick(drawAll);
   },
@@ -400,6 +418,11 @@ onUnmounted(() => {
             </option>
           </select>
         </label>
+
+        <label for="liq-log">
+          <input id="liq-log" v-model="liqLog" type="checkbox" />
+          Liq log10
+        </label>
       </div>
 
       <div class="scrubber-row">
@@ -441,6 +464,9 @@ onUnmounted(() => {
           <span><span class="k">spread</span>{{ readoutFor(venue.key).spread }}</span>
           <span><span class="k">depth5 bid</span>{{ readoutFor(venue.key).depthBid }}</span>
           <span><span class="k">depth5 ask</span>{{ readoutFor(venue.key).depthAsk }}</span>
+          <span><span class="k">liq≤5c bid</span>{{ readoutFor(venue.key).liqBid }}</span>
+          <span><span class="k">liq≤5c ask</span>{{ readoutFor(venue.key).liqAsk }}</span>
+          <span><span class="k">liq≤5c tot</span>{{ readoutFor(venue.key).liqTotal }}</span>
           <span><span class="k">$100 buy</span>{{ readoutFor(venue.key).buy100 }}</span>
           <span><span class="k">$100 sell</span>{{ readoutFor(venue.key).sell100 }}</span>
         </div>
@@ -479,6 +505,31 @@ onUnmounted(() => {
             class="chart change"
             role="img"
             :aria-label="`${venue.short} depth change since kickoff for ${outcomeLabel}`"
+          ></canvas>
+        </figure>
+
+        <figure class="panel">
+          <figcaption>
+            <span>Spread (cents) — ask − bid, −600…+600s</span>
+          </figcaption>
+          <canvas
+            :ref="setCanvasRef(`${venue.key}-spread`)"
+            class="chart"
+            role="img"
+            :aria-label="`${venue.short} spread chart for ${outcomeLabel}`"
+          ></canvas>
+        </figure>
+
+        <figure class="panel">
+          <figcaption>
+            <span>Liquidity ≤5c of mid — bid/ask size, −600…+600s</span>
+            <span class="delta">{{ liqLog ? 'log10' : 'linear' }}</span>
+          </figcaption>
+          <canvas
+            :ref="setCanvasRef(`${venue.key}-liq`)"
+            class="chart"
+            role="img"
+            :aria-label="`${venue.short} liquidity within 5 cents of mid chart for ${outcomeLabel}`"
           ></canvas>
         </figure>
       </section>
