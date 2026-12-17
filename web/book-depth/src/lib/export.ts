@@ -1,7 +1,7 @@
 import type { VenueKey } from './types';
 
-export const EXPORT_WIDTH = 720;
-export const EXPORT_HEIGHT = 1280;
+export const EXPORT_WIDTH = 1080;
+export const EXPORT_HEIGHT = 1920;
 
 export interface VenueMeta {
   key: VenueKey;
@@ -19,19 +19,18 @@ export interface CompositeMeta {
   venues: VenueMeta[];
 }
 
-const MARGIN = 12;
-const COLUMN_GAP = 12;
-const COLUMN_WIDTH = 342;
-const HEADER_HEIGHT = 64;
-const VENUE_HEADER_HEIGHT = 52;
-const PANEL_GAP = 8;
-const TITLE_MAX_WIDTH = 470;
+const MARGIN = 18;
+const COLUMN_GAP = 18;
+const COLUMN_WIDTH = 513;
+const HEADER_HEIGHT = 96;
+const VENUE_HEADER_HEIGHT = 78;
+const PANEL_GAP = 12;
+const TITLE_MAX_WIDTH = 705;
 const FONT_FAMILY = 'system-ui, sans-serif';
 
 const PANELS: ReadonlyArray<{ key: string; label: string }> = [
   { key: 'depth', label: 'Depth map' },
   { key: 'slip', label: 'Slippage (cents)' },
-  { key: 'change', label: 'Depth change since KO' },
   { key: 'spread', label: 'Spread (cents)' },
   { key: 'liq', label: 'Liquidity ≤5c of mid' },
 ];
@@ -54,7 +53,7 @@ function truncateToWidth(ctx: CanvasRenderingContext2D, text: string, maxWidth: 
   return `${truncated}${ellipsis}`;
 }
 
-/** Draw the header, venue columns and stacked chart panels onto a 720x1280 canvas. */
+/** Draw the header, venue columns and stacked chart panels onto a 1080x1920 canvas. */
 export function drawComposite(
   canvas: HTMLCanvasElement,
   sources: Record<string, HTMLCanvasElement | null>,
@@ -73,34 +72,34 @@ export function drawComposite(
 
   // Header strip.
   ctx.textAlign = 'left';
-  ctx.font = `bold 20px ${FONT_FAMILY}`;
+  ctx.font = `bold 30px ${FONT_FAMILY}`;
   ctx.fillStyle = '#f1f5f9';
   ctx.fillText(truncateToWidth(ctx, meta.title, TITLE_MAX_WIDTH), MARGIN, MARGIN);
-  ctx.font = `12px ${FONT_FAMILY}`;
+  ctx.font = `18px ${FONT_FAMILY}`;
   ctx.fillStyle = '#94a3b8';
-  ctx.fillText(meta.subtitle, MARGIN, MARGIN + 26);
+  ctx.fillText(meta.subtitle, MARGIN, MARGIN + 39);
 
   ctx.textAlign = 'right';
-  ctx.font = `bold 18px ${FONT_FAMILY}`;
+  ctx.font = `bold 27px ${FONT_FAMILY}`;
   ctx.fillStyle = '#e2e8f0';
   ctx.fillText(meta.clock, EXPORT_WIDTH - MARGIN, MARGIN);
-  ctx.font = `12px ${FONT_FAMILY}`;
+  ctx.font = `18px ${FONT_FAMILY}`;
   ctx.fillStyle = '#94a3b8';
-  ctx.fillText(meta.wallClock, EXPORT_WIDTH - MARGIN, MARGIN + 24);
+  ctx.fillText(meta.wallClock, EXPORT_WIDTH - MARGIN, MARGIN + 36);
   ctx.textAlign = 'left';
 
   // Venue headers.
   const venueTop = MARGIN + HEADER_HEIGHT;
   meta.venues.forEach((venue: VenueMeta, venueIndex: number): void => {
     const x = MARGIN + venueIndex * (COLUMN_WIDTH + COLUMN_GAP);
-    ctx.font = `bold 13px ${FONT_FAMILY}`;
+    ctx.font = `bold 20px ${FONT_FAMILY}`;
     ctx.fillStyle = '#f1f5f9';
     ctx.fillText(`${venue.short} — ${venue.label} · ${meta.outcomeLabel}`, x, venueTop);
-    ctx.font = `11px ${FONT_FAMILY}`;
+    ctx.font = `17px ${FONT_FAMILY}`;
     ctx.fillStyle = '#cbd5e1';
-    ctx.fillText(venue.lines[0], x, venueTop + 18);
+    ctx.fillText(venue.lines[0], x, venueTop + 27);
     ctx.fillStyle = '#94a3b8';
-    ctx.fillText(venue.lines[1], x, venueTop + 34);
+    ctx.fillText(venue.lines[1], x, venueTop + 51);
   });
 
   // Stacked panels sharing the remaining vertical space equally.
@@ -119,18 +118,18 @@ export function drawComposite(
       ctx.lineWidth = 1;
       ctx.strokeRect(x, y, COLUMN_WIDTH, panelHeight);
 
-      ctx.font = `11px ${FONT_FAMILY}`;
+      ctx.font = `17px ${FONT_FAMILY}`;
       ctx.fillStyle = '#94a3b8';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.fillText(panel.label, x + 8, y + 6);
+      ctx.fillText(panel.label, x + 12, y + 9);
 
       const source = sources[`${venue.key}-${panel.key}`] ?? null;
       if (source && source.width > 0 && source.height > 0) {
-        const availX = x + 6;
-        const availY = y + 22;
-        const availW = COLUMN_WIDTH - 12;
-        const availH = panelHeight - 28;
+        const availX = x + 9;
+        const availY = y + 33;
+        const availW = COLUMN_WIDTH - 18;
+        const availH = panelHeight - 42;
         const scale = Math.min(availW / source.width, availH / source.height);
         const drawW = source.width * scale;
         const drawH = source.height * scale;
@@ -138,7 +137,7 @@ export function drawComposite(
         const drawY = availY + (availH - drawH) / 2;
         ctx.drawImage(source, drawX, drawY, drawW, drawH);
       } else {
-        ctx.font = `11px ${FONT_FAMILY}`;
+        ctx.font = `17px ${FONT_FAMILY}`;
         ctx.fillStyle = '#94a3b8';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';

@@ -390,7 +390,7 @@ async function exportVideo(): Promise<void> {
     const stream = composite.captureStream(10);
     const rec = new MediaRecorder(stream, {
       mimeType: mime,
-      videoBitsPerSecond: 5_000_000,
+      videoBitsPerSecond: 12_000_000,
     });
     recorder = rec;
     const chunks: Blob[] = [];
