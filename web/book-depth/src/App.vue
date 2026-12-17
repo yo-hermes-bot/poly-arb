@@ -11,6 +11,8 @@ import {
   formatSize,
   liquidityWithin5c,
 } from './lib/draw';
+import { EXPORT_HEIGHT, EXPORT_WIDTH, drawComposite, pickVideoMimeType, videoExtension } from './lib/export';
+import type { CompositeMeta } from './lib/export';
 
 interface GameOption {
   slug: string;
@@ -53,6 +55,20 @@ const liqLog = ref<boolean>(false);
 const game = ref<GameData | null>(null);
 const loading = ref<boolean>(false);
 const error = ref<string>('');
+const exporting = ref<boolean>(false);
+const exportPct = ref<number>(0);
+const exportError = ref<string>('');
+
+let exportCancelRequested = false;
+
+/** Waits for the given number of milliseconds. */
+function sleep(ms: number): Promise<void> {
+  return new Promise<void>((resolve) => {
+    window.setTimeout(() => {
+      resolve();
+    }, ms);
+  });
+}
 
 const canvasEls = ref<Record<string, HTMLCanvasElement | null>>({});
 
@@ -311,6 +327,112 @@ function drawAll(): void {
   }
 }
 
+/** Builds the composite-overlay metadata for the current frame. */
+function compositeMeta(): CompositeMeta {
+  return {
+    title: gameTitle.value,
+    subtitle: `KO ${koUtcLabel.value}`,
+    clock: tLabel.value,
+    wallClock: wallClock.value,
+    outcomeLabel: outcomeLabel.value,
+    venues: VENUES.map((v) => {
+      const r = readoutFor(v.key);
+      return {
+        key: v.key,
+        short: v.short,
+        label: v.label,
+        lines: [
+          `mid ${r.mid} · bid ${r.bid} · ask ${r.ask} · spread ${r.spread}`,
+          `liq≤5c tot ${r.liqTotal} · $100 buy ${r.buy100} · sell ${r.sell100}`,
+        ] as [string, string],
+      };
+    }),
+  };
+}
+
+/** Requests cancellation of an in-progress video export. */
+function cancelExport(): void {
+  exportCancelRequested = true;
+}
+
+/** Exports the full timeline as a composite video download. */
+async function exportVideo(): Promise<void> {
+  if (!game.value || exporting.value) return;
+  exportError.value = '';
+  const mime = pickVideoMimeType();
+  if (
+    mime === null ||
+    typeof document.createElement('canvas').captureStream !== 'function'
+  ) {
+    exportError.value = 'Video export is not supported in this browser.';
+    return;
+  }
+  const prevIndex = tIndex.value;
+  const prevCollapsed = collapsedPanels.value;
+  collapsedPanels.value = {};
+  playing.value = false;
+  exporting.value = true;
+  exportPct.value = 0;
+  exportCancelRequested = false;
+  let recorder: MediaRecorder | undefined;
+  try {
+    const composite = document.createElement('canvas');
+    composite.width = EXPORT_WIDTH;
+    composite.height = EXPORT_HEIGHT;
+    const stream = composite.captureStream(10);
+    const rec = new MediaRecorder(stream, {
+      mimeType: mime,
+      videoBitsPerSecond: 5_000_000,
+    });
+    recorder = rec;
+    const chunks: Blob[] = [];
+    rec.ondataavailable = (e) => {
+      if (e.data.size > 0) chunks.push(e.data);
+    };
+    const stopped = new Promise<void>((resolve) => {
+      rec.onstop = () => {
+        resolve();
+      };
+    });
+    rec.start(200);
+    for (let i = 0; i <= maxIndex.value; i += 1) {
+      if (exportCancelRequested) break;
+      tIndex.value = i;
+      await nextTick();
+      drawAll();
+      drawComposite(composite, canvasEls.value, compositeMeta());
+      exportPct.value = Math.round(((i + 1) / (maxIndex.value + 1)) * 100);
+      await sleep(100);
+    }
+    if (rec.state !== 'inactive') rec.stop();
+    await stopped;
+    if (!exportCancelRequested && chunks.length > 0) {
+      const blob = new Blob(chunks, { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `book-depth-${slug.value}-${outcome.value}.${videoExtension(mime)}`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  } catch (err) {
+    if (recorder && recorder.state !== 'inactive') {
+      try {
+        recorder.stop();
+      } catch {
+        // Best-effort stop; the original error is reported below.
+      }
+    }
+    const message = err instanceof Error ? err.message : String(err);
+    exportError.value = `Export failed: ${message}`;
+  } finally {
+    exporting.value = false;
+    exportCancelRequested = false;
+    collapsedPanels.value = prevCollapsed;
+    tIndex.value = prevIndex;
+  }
+}
+
 async function loadGame(target: string): Promise<void> {
   loading.value = true;
   error.value = '';
@@ -473,6 +595,9 @@ onUnmounted(() => {
         >
           {{ allCollapsed ? 'Expand all' : 'Collapse all' }}
         </button>
+
+        <button id="export-video" type="button" :disabled="!game || exporting" @click="exportVideo">{{ exporting ? `Exporting… ${exportPct}%` : 'Export video' }}</button>
+        <button v-if="exporting" id="export-cancel" type="button" @click="cancelExport">Cancel export</button>
       </div>
 
       <div class="scrubber-row">
@@ -496,6 +621,7 @@ onUnmounted(() => {
 
       <div v-if="loading" class="status">Loading data/{{ slug }}.json…</div>
       <div v-else-if="error" class="status error" role="alert">{{ error }}</div>
+      <div v-if="exportError" class="status error" role="alert">{{ exportError }}</div>
     </header>
 
     <main v-if="game" class="venues">
