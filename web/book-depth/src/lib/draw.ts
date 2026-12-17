@@ -91,11 +91,12 @@ function drawX(
 const HT_BAND_FILL = 'rgba(217, 164, 65, 0.13)';
 
 /** Formats a wide-span tick as signed MM:SS from KO; 0 is labelled KO. */
-function formatWideTick(tick: number): string {
+function formatWideTick(tick: number, short = false): string {
   if (tick === 0) return 'KO';
   const sign = tick < 0 ? '-' : '+';
   const abs = Math.abs(Math.round(tick));
   const mm = String(Math.floor(abs / 60)).padStart(2, '0');
+  if (short) return `${sign}${mm}`;
   const ss = String(abs % 60).padStart(2, '0');
   return `${sign}${mm}:${ss}`;
 }
@@ -325,7 +326,7 @@ export function drawSlippage(
   fillShadeBand(ctx, plot, x, shade);
 
   // Legend: 4 sizes x 2 rows combined (buy solid, sell dashed); 1 row split.
-  ctx.font = FONT_SMALL;
+  ctx.font = w < 270 ? '11px "IBM Plex Mono", ui-monospace, monospace' : FONT_SMALL;
   ctx.textBaseline = 'middle';
   const colW = plotW / SLIP_SIZES.length;
   SLIP_SIZES.forEach((size, i) => {
@@ -387,7 +388,7 @@ export function drawSlippage(
     ctx.stroke();
     ctx.fillStyle = p.muted;
     ctx.fillText(
-      wideSpan ? formatWideTick(tick) : tick === 0 ? 'KO' : `${tick}`,
+      wideSpan ? formatWideTick(tick, plotW < 260) : tick === 0 ? 'KO' : `${tick}`,
       x(tick),
       plot.y1 + 5,
     );
@@ -663,7 +664,7 @@ function drawTimeSeries(
     ctx.stroke();
     ctx.fillStyle = p.muted;
     ctx.fillText(
-      wideSpan ? formatWideTick(tick) : tick === 0 ? 'KO' : `${tick}`,
+      wideSpan ? formatWideTick(tick, plotW < 260) : tick === 0 ? 'KO' : `${tick}`,
       x(tick),
       plot.y1 + 5,
     );
