@@ -43,10 +43,10 @@ of kept/dropped games before any downstream use of the filtered set.
 | 2 | Gamma `gameStartTime` per token (subagent) | `gamma_tokens.csv` 132 rows, raw JSON cached, found/missing + fallback counts, toml-kickoff cross-check | `aa6ddba` |
 | 3 | Join, apply D2+D3, write report + script | Per-token + per-game CSVs; checkpoint tables presented to human; STOP | `aa6ddba` |
 | 4 | Post-checkpoint downstream use of kept games | = Part 2 visualization (human selected 5 kept games, 2026-12-17) | — |
-| 5 | HL coin mapping + [KO-10m,KO+10m] coverage gate for 5 kept games (subagent) | Per-game 12-asset (6 PM + 6 HL) mapping from toml pairs metadata; coverage pass/fail per asset | — |
-| 6 | Frame extraction to JSON (subagent) | `script/book_audit/frames.py`; 241 frames/game/asset (5s step), buy+sell slippage $10/$100/$500/$1000, insufficient-depth flagged | — |
-| 7 | Vue depth-animation app (subagent) | `web/book-depth/` Vite+Vue3+TS; synced PM\|HL panels, scrubber+play, build passes | — |
-| 8 | Verify: build + agent-browser drive-through + spot-check frames (orchestrator) | Screenshots at KO-1m/KO/KO+5m, 0 console errors, 3-frame parquet spot-checks match | — |
+| 5 | HL coin mapping + [KO-10m,KO+10m] coverage gate for 5 kept games (subagent) | Per-game 12-asset (6 PM + 6 HL) mapping from toml pairs metadata; coverage pass/fail per asset | `16248af` |
+| 6 | Frame extraction to JSON (subagent) | `script/book_audit/frames.py`; 241 frames/game/asset (5s step), buy+sell slippage $10/$100/$500/$1000, insufficient-depth flagged | `16248af` |
+| 7 | Vue depth-animation app (subagent) | `web/book-depth/` Vite+Vue3+TS; synced PM\|HL panels, scrubber+play, build passes | `16248af` |
+| 8 | Verify: build + agent-browser drive-through + spot-check frames (orchestrator) | Screenshots at KO-1m/KO/KO+5m, 0 console errors, 3-frame parquet spot-checks match | `8975a82` |
 | 9 | Part 2 checkpoint: human reviews animation before any liquidity conclusion | STOP after PR update | — |
 
 ## Touched files (verified against working tree)
@@ -112,6 +112,20 @@ JSON contract per game (`web/book-depth/public/data/<slug>.json`):
 `{slug,title,ko_utc,ko_ms,frame_step_s:5,t_min_s:-600,t_max_s:600,outcomes:[home_win,draw,away_win],venues:{polymarket:{assets:{<outcome>:{asset_id,label,frames:[Frame]}}},hyperliquid:{...}}}`
 
 Frame: `{t,ts_ms,mid,best_bid,best_ask,depth5_bid,depth5_ask,bids:[[p,s]..],asks:[[p,s]..],slip:{buy:{"10":{avg,slip,filled,ok}..},sell:{...}}}` — numbers or null; empty book = empty levels, `ok:false`, `filled:0`.
+
+Part 2 results (2026-12-17):
+
+- Coverage gate: 60/60 assets (YES+NO × PM/HL × 5 games) span the window, 0 empty frames.
+- HL mapping from toml `[pairs].legs[]` venue+name labels (PM YES ↔ HL YES via cross pairs).
+- Pooled median depth5 pre→post and $500 buy slip: PM depth drops 75–93% per game yet
+  median $500 slip stays 0.0c; HL depth drops 72–100% and median $500 slip jumps
+  0.1c→16–57c. Per-outcome detail: `analytics/book-depth-summary.csv`.
+- Slippage panel deviation accepted: panel draws history-to-current-frame series
+  (cursor-synced), not only the current frame.
+- Verified: `npm run build` OK; agent-browser drive-through (selectors, play toggle,
+  scrub KO-1m/KO/KO+5m, game switch) with screenshots, 6 canvases painted;
+  `ruff check .` + `ty check` clean.
+- STOPPED at Part 2 checkpoint (Task 9): no liquidity conclusion until human review.
 
 ## Verification commands (offline-equivalent after Gamma cache)
 
