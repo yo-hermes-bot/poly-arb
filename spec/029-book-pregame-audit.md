@@ -53,9 +53,9 @@ of kept/dropped games before any downstream use of the filtered set.
 | 12 | Frame extraction for 6 span-pass games (`frames.py` KEPT_SLUGS 5→11) | 6 new JSONs × 241 frames, toml mapping chains pass, 72/72 coverage gate, summary 198 rows | `d5e0fbb` |
 | 13 | App: +6 game selector entries, +20×/50× speeds | `web/book-depth/src/App.vue` GAMES/SPEEDS; build passes | `d5e0fbb` |
 | 14 | Verify: build + agent-browser (orchestrator) | New-game switch + 20×/50× advance measured, screenshots, readout vs JSON | `d5e0fbb` |
-| 15 | Composite canvas lib `src/lib/export.ts` (subagent A) | `drawComposite`/`pickVideoMimeType`/`videoExtension` per contract below; `tsc --noEmit` clean | — |
-| 16 | App export wiring: button, recorder loop, download (subagent B) | `Export video`→progress/Cancel, ~24s fixed pace, position restored, inline error if unsupported; `npm run build` passes | — |
-| 17 | Verify: build + agent-browser export run (orchestrator) | Blob >0 bytes with expected MIME, button state restored, screenshot; checklist clean | — |
+| 15 | Composite canvas lib `src/lib/export.ts` (subagent A) | `drawComposite`/`pickVideoMimeType`/`videoExtension` per contract below; `tsc --noEmit` clean | `519a00e` |
+| 16 | App export wiring: button, recorder loop, download (subagent B) | `Export video`→progress/Cancel, ~24s fixed pace, position restored, inline error if unsupported; `npm run build` passes | `519a00e` |
+| 17 | Verify: build + agent-browser export run (orchestrator) | Blob >0 bytes with expected MIME, button state restored, screenshot; checklist clean | `519a00e` |
 
 ## Touched files (verified against working tree)
 
@@ -233,6 +233,17 @@ export function drawComposite(canvas: HTMLCanvasElement, sources: Record<string,
 export function pickVideoMimeType(): string | null; // first supported: mp4(avc1), mp4, webm(vp9), webm
 export function videoExtension(mime: string): string; // 'mp4' | 'webm'
 ```
+
+Part 5 results (2026-12-17, orchestrator integration):
+
+- Subagents A/B landed per contract; orchestrator fix: export force-expands
+  collapsed panels (hidden canvases would draw stale bitmaps), restores after.
+- Verified: `npm run build` + `tsc --noEmit` OK; agent-browser on 4173 —
+  Cancel path: no blob/download, scrub + collapsed state restored;
+  full run: MP4 blob 1,542,629 bytes (`video/mp4;codecs=avc1`), download
+  `book-depth-unl-esp-eng-2026-11-15-home_win.mp4`, button re-enabled, no errors.
+  Screenshot `/tmp/opencode/book029-part5-exporting.png`.
+- `ruff format .` + `ruff check .` + `ty check` + `git diff --check` clean.
 
 ## Verification commands (offline-equivalent after Gamma cache)
 
