@@ -87,6 +87,63 @@ function drawX(
   ctx.stroke();
 }
 
+// Translucent ochre fill for the halftime band shaded in HT mode.
+const HT_BAND_FILL = 'rgba(217, 164, 65, 0.13)';
+
+/** Formats a wide-span tick as signed MM:SS from KO; 0 is labelled KO. */
+function formatWideTick(tick: number): string {
+  if (tick === 0) return 'KO';
+  const sign = tick < 0 ? '-' : '+';
+  const abs = Math.abs(Math.round(tick));
+  const mm = String(Math.floor(abs / 60)).padStart(2, '0');
+  const ss = String(abs % 60).padStart(2, '0');
+  return `${sign}${mm}:${ss}`;
+}
+
+/** X ticks: quartiles on wide spans (>1800s), else tMin, KO, tMax. */
+function xTicks(tMin: number, tMax: number): number[] {
+  const span = tMax - tMin;
+  if (span > 1800) {
+    return [tMin, tMin + span * 0.25, tMin + span * 0.5, tMin + span * 0.75, tMax];
+  }
+  return [tMin, 0, tMax];
+}
+
+/** Fills the vertical shade band across the plot height, clipped to the plot. */
+function fillShadeBand(
+  ctx: CanvasRenderingContext2D,
+  plot: Plot,
+  x: (t: number) => number,
+  shade: readonly [number, number] | null | undefined,
+): void {
+  if (!shade) return;
+  const x0 = Math.max(plot.x0, x(shade[0]));
+  const x1 = Math.min(plot.x1, x(shade[1]));
+  if (x1 <= x0) return;
+  ctx.fillStyle = HT_BAND_FILL;
+  ctx.fillRect(x0, plot.y0, x1 - x0, plot.y1 - plot.y0);
+}
+
+/** Labels the shade band 'HT' at the top inside it when the band is wide enough. */
+function labelShadeBand(
+  ctx: CanvasRenderingContext2D,
+  plot: Plot,
+  x: (t: number) => number,
+  shade: readonly [number, number] | null | undefined,
+  muted: string,
+): void {
+  if (!shade) return;
+  const x0 = Math.max(plot.x0, x(shade[0]));
+  const x1 = Math.min(plot.x1, x(shade[1]));
+  if (x1 - x0 <= 40) return;
+  ctx.font = FONT_SMALL;
+  ctx.fillStyle = muted;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillText('HT', (x0 + x1) / 2, plot.y0 + 3);
+  ctx.textAlign = 'left';
+}
+
 /** Depth map: price 0..1 on x, cumulative size from best bid/ask on y. */
 export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): void {
   const prepared = prep(canvas);
@@ -210,11 +267,12 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
   ctx.textAlign = 'left';
 }
 
-/** Slippage over time up to the current frame; y scale from current frame only. */
+/** Slippage over time up to the current frame; y scale from current frame only; optional HT band shade. */
 export function drawSlippage(
   canvas: HTMLCanvasElement,
   frames: Frame[],
   uptoIndex: number,
+  shade: readonly [number, number] | null = null,
 ): void {
   const prepared = prep(canvas);
   if (!prepared) return;
@@ -261,6 +319,8 @@ export function drawSlippage(
   const y = (cents: number): number => plot.y1 - ((cents - minCents) / range) * plotH;
   const yBottom = y(minCents);
 
+  fillShadeBand(ctx, plot, x, shade);
+
   // Legend: 4 sizes x 2 rows (buy solid, sell dashed).
   ctx.font = FONT_SMALL;
   ctx.textBaseline = 'middle';
@@ -287,7 +347,7 @@ export function drawSlippage(
     }
   });
 
-  // Grid: y at min, quarters, max; verticals at tMin, 0, tMax.
+  // Grid: y at min, quarters, max; verticals at x ticks (quartiles if wide, else tMin/KO/tMax).
   ctx.font = FONT_SMALL;
   for (const cents of [
     minCents,
@@ -317,7 +377,8 @@ export function drawSlippage(
   }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  for (const tick of [tMin, 0, tMax]) {
+  const wideSpan = span > 1800;
+  for (const tick of xTicks(tMin, tMax)) {
     if (tick < tMin || tick > tMax) continue;
     ctx.strokeStyle = p.grid;
     ctx.beginPath();
@@ -325,8 +386,20 @@ export function drawSlippage(
     ctx.lineTo(x(tick), plot.y1);
     ctx.stroke();
     ctx.fillStyle = p.muted;
-    ctx.fillText(tick === 0 ? 'KO' : `${tick}`, x(tick), plot.y1 + 5);
+    ctx.fillText(
+      wideSpan ? formatWideTick(tick) : tick === 0 ? 'KO' : `${tick}`,
+      x(tick),
+      plot.y1 + 5,
+    );
   }
+  if (wideSpan && 0 > tMin && 0 < tMax) {
+    ctx.strokeStyle = p.grid;
+    ctx.beginPath();
+    ctx.moveTo(x(0), plot.y0);
+    ctx.lineTo(x(0), plot.y1);
+    ctx.stroke();
+  }
+  labelShadeBand(ctx, plot, x, shade, p.muted);
 
   const lastIndex = Math.min(uptoIndex, frames.length - 1);
 
@@ -460,6 +533,7 @@ function drawTimeSeries(
   logScale: boolean,
   formatY: (value: number) => string,
   cutoffLabel: string | null = null,
+  shade: readonly [number, number] | null = null,
 ): void {
   const prepared = prep(canvas);
   if (!prepared) return;
@@ -520,6 +594,8 @@ function drawTimeSeries(
     return plot.y1 - ((value - lo) / (hi - lo || 1)) * dataPlotH;
   };
 
+  fillShadeBand(ctx, dataPlot, x, shade);
+
   // Legend for multi-series panels.
   if (seriesDefs.length > 1) {
     ctx.font = FONT_SMALL;
@@ -573,10 +649,11 @@ function drawTimeSeries(
     ctx.stroke();
   }
 
-  // X grid: tMin, KO, tMax.
+  // X grid: quartiles if wide, else tMin, KO, tMax.
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  for (const tick of [tMin, 0, tMax]) {
+  const wideSpan = span > 1800;
+  for (const tick of xTicks(tMin, tMax)) {
     if (tick < tMin || tick > tMax) continue;
     ctx.strokeStyle = p.grid;
     ctx.lineWidth = 1;
@@ -585,8 +662,21 @@ function drawTimeSeries(
     ctx.lineTo(x(tick), dataPlot.y1);
     ctx.stroke();
     ctx.fillStyle = p.muted;
-    ctx.fillText(tick === 0 ? 'KO' : `${tick}`, x(tick), plot.y1 + 5);
+    ctx.fillText(
+      wideSpan ? formatWideTick(tick) : tick === 0 ? 'KO' : `${tick}`,
+      x(tick),
+      plot.y1 + 5,
+    );
   }
+  if (wideSpan && 0 > tMin && 0 < tMax) {
+    ctx.strokeStyle = p.grid;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x(0), dataPlot.y0);
+    ctx.lineTo(x(0), dataPlot.y1);
+    ctx.stroke();
+  }
+  labelShadeBand(ctx, dataPlot, x, shade, p.muted);
 
   ctx.save();
   ctx.beginPath();
@@ -624,12 +714,13 @@ function drawTimeSeries(
   ctx.textAlign = 'left';
 }
 
-/** Spread (cents) walk over frames 0…uptoIndex on the −600…+600s axis; values above capCents excluded (null), not clamped. */
+/** Spread (cents) walk over frames 0…uptoIndex; values above capCents excluded (null), not clamped; optional HT band shade. */
 export function drawSpread(
   canvas: HTMLCanvasElement,
   frames: Frame[],
   uptoIndex: number,
   capCents: number | null = null,
+  shade: readonly [number, number] | null = null,
 ): void {
   const p = chartPalette();
   let excluded = 0;
@@ -652,15 +743,17 @@ export function drawSpread(
     false,
     (value) => `${value.toFixed(1)}c`,
     cutoffLabel,
+    shade,
   );
 }
 
-/** Liquidity ≤5c of mid (bid/ask shares) walk over frames 0…uptoIndex; optional log10 y. */
+/** Liquidity ≤5c of mid (bid/ask shares) walk over frames 0…uptoIndex; optional log10 y; optional HT band shade. */
 export function drawLiquidity(
   canvas: HTMLCanvasElement,
   frames: Frame[],
   uptoIndex: number,
   logScale: boolean,
+  shade: readonly [number, number] | null = null,
 ): void {
   const p = chartPalette();
   const liq = frames.map((f) => liquidityWithin5c(f));
@@ -682,5 +775,7 @@ export function drawLiquidity(
     ],
     logScale,
     formatSize,
+    null,
+    shade,
   );
 }

@@ -171,7 +171,28 @@ same panels, HT band (KO+40..80m) highlighted.
 | D11 | App mode | Toggle Kickoff/Halftime; Halftime loads `ht-<slug>.json`, default index 80 (t=+40m), HT band 2400-4800s shaded on slippage/spread/liquidity time panels, wide-span x ticks (quartiles, ±MM:SS), mode-aware summary windows (pre 300-2100s, post 5100-6000s) and phase label (1st half / Half-time window / 2nd half). Kickoff mode behavior unchanged |
 | D12 | Export | Unchanged mechanics; HT-mode filename gains `-ht-` segment |
 
-Part 2 results: TBD.
+Part 2 results (2026-12-17, orchestrator):
+
+- Subagent A: `script/book_audit/htframes.py` extracted 9 `ht-<slug>.json`
+  (201 frames/asset, t=0..6000 step 30s, 0 null-ts frames, ~1.5MB each);
+  coverage gate 9/9 pass; kickoff JSONs md5-identical to pre-task baseline.
+  Orchestrator spot-check: esp-eng PM home frame t=3300 JSON vs independent
+  `frames._load_books` recompute — MATCH (ts 1794775199599, depth5 176,673.86).
+- Subagent B: `App.vue` mode toggle + mode-aware summary/phase/export-name;
+  `draw.ts` optional HT band shade + wide-span quartile ticks; kickoff
+  rendering unchanged by construction (span<=1800 path identical).
+  `tsc --noEmit` + `npm run build` clean.
+- Verified agent-browser on 4173: HT mode loads `ht-unl-esp-eng-2026-11-15.json`,
+  selector drops ata-int/get-mad (9 games), slider 0..6000 step 30 default
+  +40:00; scrub +55:00 readout PM mid 0.175 / liq≤5c 176.7k (82.4k+94.3k)
+  matches JSON frame; 8/8 canvases painted, HT band pixels present;
+  screenshot `/tmp/opencode/ht031-mode.png` (band 40-80 labelled HT on
+  slip/spread/liq, phase 'Half-time window').
+- Kickoff regression: back-toggle restores slider -600..600 at KO+00:00,
+  11 games, pre/post headings, summary values unchanged.
+- HT export: MP4 downloaded `book-depth-unl-esp-eng-2026-11-15-ht-home_win.mp4`
+  (4,222,204 bytes), button restored, scrub position restored to +40:00.
+- `ruff format`/`check` on htframes.py + `ty check` + `git diff --check` clean.
 
 ## Verification commands (offline)
 ```bash

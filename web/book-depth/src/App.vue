@@ -31,6 +31,19 @@ const GAMES: GameOption[] = [
   { slug: 'uel-oly-mil1-2026-11-26', title: 'Olympiakós vs AC Milan' },
 ];
 
+// Games with a full-coverage HT dataset (data/ht-<slug>.json, spec 031 D9).
+const HT_SLUGS: ReadonlySet<string> = new Set([
+  'unl-esp-eng-2026-11-15',
+  'unl-den-nor-2026-11-17',
+  'unl-pol-swe-2026-11-17',
+  'unl-geo-hun-2026-11-14',
+  'ucl-slp-vil-2026-11-25',
+  'ucl-spo-mnu-2026-11-25',
+  'ucl-psg-rom-2026-11-25',
+  'uel-cel1-bou-2026-11-26',
+  'uel-oly-mil1-2026-11-26',
+]);
+
 const COMPETITIONS: Record<string, string> = {
   unl: 'UEFA Nations League',
   ucl: 'UEFA Champions League',
@@ -52,6 +65,9 @@ const VENUES: Array<{ key: VenueKey; short: string; label: string }> = [
 
 const SPEEDS = [0.5, 1, 2, 4, 10, 20, 50, 100];
 
+type Mode = 'kickoff' | 'halftime';
+
+const mode = ref<'kickoff' | 'halftime'>('kickoff');
 const slug = ref<string>(GAMES[0].slug);
 const outcome = ref<Outcome>('home_win');
 const tIndex = ref<number>(120);
@@ -128,6 +144,19 @@ function toggleAllPanels(): void {
   collapsedPanels.value = next;
 }
 
+/** Games selectable in the given mode. */
+function gamesForMode(targetMode: Mode): GameOption[] {
+  return targetMode === 'halftime'
+    ? GAMES.filter((g) => HT_SLUGS.has(g.slug))
+    : GAMES;
+}
+
+const visibleGames = computed<GameOption[]>(() => gamesForMode(mode.value));
+const dataStem = computed<string>(() =>
+  mode.value === 'halftime' ? `ht-${slug.value}` : slug.value,
+);
+const dataFile = computed<string>(() => `data/${dataStem.value}.json`);
+
 const frameStep = computed<number>(() => game.value?.frame_step_s ?? 5);
 const tMin = computed<number>(() => game.value?.t_min_s ?? -600);
 const tMax = computed<number>(() => game.value?.t_max_s ?? 600);
@@ -157,6 +186,15 @@ const competitionLabel = computed<string>(() => {
 const koDateLabel = computed<string>(() => game.value?.ko_utc?.slice(0, 10) ?? '');
 const koClockLabel = computed<string>(() => game.value?.ko_utc?.slice(11, 16) ?? '');
 const inPlay = computed<boolean>(() => tSec.value >= 0);
+
+const phaseLabel = computed<string>(() => {
+  if (mode.value === 'halftime') {
+    if (tSec.value < 2400) return '1st half';
+    if (tSec.value < 4800) return 'Half-time window';
+    return '2nd half';
+  }
+  return inPlay.value ? 'In play' : 'Pre-match';
+});
 
 const tLabel = computed<string>(() => {
   const t = tSec.value;
@@ -279,8 +317,13 @@ interface SummaryRow {
 
 function summaryRow(venue: { key: VenueKey; label: string }, out: Outcome): SummaryRow {
   const frames = game.value?.venues?.[venue.key]?.assets?.[out]?.frames ?? [];
-  const pre = frames.filter((f) => f.t >= -600 && f.t < -60);
-  const post = frames.filter((f) => f.t > 60 && f.t <= 600);
+  const isHalftime = mode.value === 'halftime';
+  const pre = isHalftime
+    ? frames.filter((f) => f.t >= 300 && f.t < 2100)
+    : frames.filter((f) => f.t >= -600 && f.t < -60);
+  const post = isHalftime
+    ? frames.filter((f) => f.t > 5100 && f.t <= 6000)
+    : frames.filter((f) => f.t > 60 && f.t <= 600);
   const depthOf = (list: Frame[]): number[] =>
     list.map((f) => f.depth5_bid + f.depth5_ask);
   const slipOf = (list: Frame[]): number[] => {
@@ -312,7 +355,23 @@ const summaryRows = computed<SummaryRow[]>(() => {
   return rows;
 });
 
+const preWindowLabel = computed<string>(() =>
+  mode.value === 'halftime' ? '1H 5-35m' : 'pre',
+);
+const postWindowLabel = computed<string>(() =>
+  mode.value === 'halftime' ? '2H 85-100m' : 'post',
+);
+const summaryNote = computed<string>(() =>
+  mode.value === 'halftime'
+    ? 'Median depth5 total and median $500 buy slip (cents, ok only): ' +
+      '1H 5-35m = t in [300, 2100), 2H 85-100m = t in (5100, 6000].'
+    : 'Median depth5 total and median $500 buy slip (cents, ok only): ' +
+      'pre = t in [-600, -60), post = t in (60, 600].',
+);
+
 function drawAll(): void {
+  const shade: readonly [number, number] | null =
+    mode.value === 'halftime' ? [2400, 4800] : null;
   for (const venue of VENUES) {
     const depthCanvas = canvasEls.value[`${venue.key}-depth`];
     const slipCanvas = canvasEls.value[`${venue.key}-slip`];
@@ -320,16 +379,19 @@ function drawAll(): void {
     const liqCanvas = canvasEls.value[`${venue.key}-liq`];
     const frame = frameAt(venue.key, tIndex.value);
     if (depthCanvas) drawDepthMap(depthCanvas, frame);
-    if (slipCanvas) drawSlippage(slipCanvas, framesFor(venue.key), tIndex.value);
+    if (slipCanvas)
+      drawSlippage(slipCanvas, framesFor(venue.key), tIndex.value, shade);
     if (spreadCanvas) {
       drawSpread(
         spreadCanvas,
         framesFor(venue.key),
         tIndex.value,
         spreadCap10.value ? 10 : null,
+        shade,
       );
     }
-    if (liqCanvas) drawLiquidity(liqCanvas, framesFor(venue.key), tIndex.value, liqLog.value);
+    if (liqCanvas)
+      drawLiquidity(liqCanvas, framesFor(venue.key), tIndex.value, liqLog.value, shade);
   }
 }
 
@@ -340,7 +402,7 @@ function compositeMeta(): CompositeMeta {
     competition: competitionLabel.value,
     date: koDateLabel.value,
     outcomeLabel: outcomeLabel.value,
-    phase: inPlay.value ? 'In play' : 'Pre-match',
+    phase: phaseLabel.value,
     clock: tLabel.value,
     wallClock: wallClock.value,
     koClock: koClockLabel.value,
@@ -421,7 +483,10 @@ async function exportVideo(): Promise<void> {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `book-depth-${slug.value}-${outcome.value}.${videoExtension(mime)}`;
+      a.download =
+        mode.value === 'halftime'
+          ? `book-depth-${slug.value}-ht-${outcome.value}.${videoExtension(mime)}`
+          : `book-depth-${slug.value}-${outcome.value}.${videoExtension(mime)}`;
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
@@ -443,7 +508,12 @@ async function exportVideo(): Promise<void> {
   }
 }
 
-async function loadGame(target: string): Promise<void> {
+let lastMode: Mode = 'kickoff';
+let lastLoadKey = '';
+
+async function loadGame(targetSlug: string, targetMode: Mode): Promise<void> {
+  const target = targetMode === 'halftime' ? `ht-${targetSlug}` : targetSlug;
+  lastLoadKey = `${targetMode}:${targetSlug}`;
   loading.value = true;
   error.value = '';
   try {
@@ -513,12 +583,21 @@ watch(theme, (value: Theme) => {
   void nextTick(drawAll);
 });
 
-watch(slug, (target: string) => {
-  void loadGame(target);
+watch([slug, mode], ([newSlug, newMode]) => {
+  const modeChanged = newMode !== lastMode;
+  lastMode = newMode;
+  const visible = gamesForMode(newMode);
+  const effectiveSlug = visible.some((g) => g.slug === newSlug)
+    ? newSlug
+    : visible[0].slug;
+  if (modeChanged) tIndex.value = newMode === 'halftime' ? 80 : 120;
+  if (effectiveSlug !== slug.value) slug.value = effectiveSlug;
+  if (`${newMode}:${effectiveSlug}` === lastLoadKey) return;
+  void loadGame(effectiveSlug, newMode);
 });
 
 watch(
-  [game, outcome, tIndex, liqLog, spreadCap10, collapsedPanels],
+  [game, outcome, tIndex, liqLog, spreadCap10, collapsedPanels, mode],
   () => {
     void nextTick(drawAll);
   },
@@ -540,7 +619,7 @@ function onResize(): void {
 
 onMounted(() => {
   window.addEventListener('resize', onResize);
-  void loadGame(slug.value);
+  void loadGame(slug.value, mode.value);
 });
 
 onUnmounted(() => {
@@ -567,7 +646,7 @@ onUnmounted(() => {
         <span class="field-label">Match</span>
         <select id="game-select" v-model="slug" aria-label="Game">
           <option
-            v-for="g in GAMES"
+            v-for="g in visibleGames"
             :key="g.slug"
             :value="g.slug"
           >
@@ -575,6 +654,25 @@ onUnmounted(() => {
           </option>
         </select>
       </label>
+
+      <div class="segmented mode-toggle" role="group" aria-label="Window">
+        <button
+          type="button"
+          :class="{ active: mode === 'kickoff' }"
+          :aria-pressed="mode === 'kickoff'"
+          @click="mode = 'kickoff'"
+        >
+          Kickoff window
+        </button>
+        <button
+          type="button"
+          :class="{ active: mode === 'halftime' }"
+          :aria-pressed="mode === 'halftime'"
+          @click="mode = 'halftime'"
+        >
+          Halftime window
+        </button>
+      </div>
 
       <div class="topbar-actions">
         <div class="segmented theme-toggle" role="group" aria-label="Theme">
@@ -621,7 +719,7 @@ onUnmounted(() => {
               {{ o.short }}
             </button>
           </div>
-          <span class="phase" :class="{ live: inPlay }">{{ inPlay ? 'In play' : 'Pre-match' }}</span>
+          <span class="phase" :class="{ live: inPlay }">{{ phaseLabel }}</span>
         </div>
       </div>
 
@@ -688,17 +786,18 @@ onUnmounted(() => {
             @input="onScrub"
           />
           <div class="tick-row" aria-hidden="true">
-            <span class="tick-min">{{ tMin }}</span>
-            <span class="tick-ko">KO</span>
+            <span v-if="mode === 'halftime'" class="tick-ko">KO</span>
+            <span v-else class="tick-min">{{ tMin }}</span>
+            <span v-if="mode !== 'halftime'" class="tick-ko">KO</span>
             <span class="tick-max">+{{ tMax }}</span>
           </div>
         </div>
         <span class="wall">{{ wallClock }}</span>
       </div>
 
-      <div class="frame-note">5s frame = last book at/before t (hold-last) · no interpolation, no averaging</div>
+      <div class="frame-note">{{ frameStep }}s frame = last book at/before t (hold-last) · no interpolation, no averaging</div>
 
-      <div v-if="loading" class="status">Loading data/{{ slug }}.json…</div>
+      <div v-if="loading" class="status">Loading {{ dataFile }}…</div>
       <div v-else-if="error" class="status error" role="alert">{{ error }}</div>
       <div v-if="exportError" class="status error" role="alert">{{ exportError }}</div>
     </div>
@@ -838,16 +937,13 @@ onUnmounted(() => {
 
     <div v-else class="placeholder">
       <p>No game loaded yet.</p>
-      <p>The app fetches <code>data/{{ slug }}.json</code> at runtime.</p>
+      <p>The app fetches <code>{{ dataFile }}</code> at runtime.</p>
     </div>
 
     <section class="summary" aria-label="Summary">
       <header class="summary-head">
         <h2>Summary</h2>
-        <p class="note">
-          Median depth5 total and median $500 buy slip (cents, ok only):
-          pre = t in [-600, -60), post = t in (60, 600].
-        </p>
+        <p class="note">{{ summaryNote }}</p>
       </header>
       <div class="table-wrap">
         <table class="summary-table">
@@ -855,10 +951,10 @@ onUnmounted(() => {
             <tr>
               <th scope="col">Venue</th>
               <th scope="col">Outcome</th>
-              <th scope="col">Depth5 pre</th>
-              <th scope="col">Depth5 post</th>
-              <th scope="col">$500 buy slip pre</th>
-              <th scope="col">$500 buy slip post</th>
+              <th scope="col">Depth5 {{ preWindowLabel }}</th>
+              <th scope="col">Depth5 {{ postWindowLabel }}</th>
+              <th scope="col">$500 buy slip {{ preWindowLabel }}</th>
+              <th scope="col">$500 buy slip {{ postWindowLabel }}</th>
             </tr>
           </thead>
           <tbody>
@@ -876,7 +972,7 @@ onUnmounted(() => {
     </section>
 
     <footer class="app-footer">
-      Data: data/{{ slug }}.json · price 0..1 across all panels
+      Data: {{ dataFile }} · price 0..1 across all panels
     </footer>
   </div>
 </template>
