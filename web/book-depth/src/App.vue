@@ -33,7 +33,7 @@ const VENUES: Array<{ key: VenueKey; short: string; label: string }> = [
   { key: 'hyperliquid', short: 'HL', label: 'Hyperliquid' },
 ];
 
-const SPEEDS = [0.5, 1, 2, 4];
+const SPEEDS = [0.5, 1, 2, 4, 10];
 
 const slug = ref<string>(GAMES[0].slug);
 const outcome = ref<Outcome>('home_win');
