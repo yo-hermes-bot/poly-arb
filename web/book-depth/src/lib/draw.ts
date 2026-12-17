@@ -157,7 +157,7 @@ function labelShadeBand(
 export function drawDepthMap(
   canvas: HTMLCanvasElement,
   frame: Frame | null,
-  unit: SizeUnit = 'shares',
+  unit: SizeUnit = 'usd',
 ): void {
   const prepared = prep(canvas);
   if (!prepared) return;
@@ -485,7 +485,7 @@ export interface Liquidity5c {
 }
 
 /** Value within 5c of mid per side; null when mid is missing. */
-export function liquidityWithin5c(frame: Frame, unit: SizeUnit = 'shares'): Liquidity5c | null {
+export function liquidityWithin5c(frame: Frame, unit: SizeUnit = 'usd'): Liquidity5c | null {
   if (frame.mid === null) return null;
   let bid = 0;
   for (const [price, size] of frame.bids) {
@@ -767,7 +767,7 @@ export function drawLiquidity(
   uptoIndex: number,
   logScale: boolean,
   shade: readonly [number, number] | null = null,
-  unit: SizeUnit = 'shares',
+  unit: SizeUnit = 'usd',
 ): void {
   const p = chartPalette();
   const liq = frames.map((f) => liquidityWithin5c(f, unit));
