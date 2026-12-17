@@ -74,11 +74,27 @@ variables above via `getComputedStyle(host)` with hex fallbacks.
 
 | # | Task | Reviewer criterion | Commit |
 |---|---|---|---|
-| 1 | This spec + ADR 015 + branch (orchestrator) | Files exist; base branch named | this commit |
-| 2 | D3 charts lib + `d3` deps (subagent A) | `src/lib/charts.ts` exports contract above; `tsc --noEmit` clean on lib; USD helpers spot-checked vs raw JSON | pending |
-| 3 | App shell: 1:3:3 no-scroll layout, yoapp theme, USD readouts, no summary/export/collapse (orchestrator) | `App.vue`+`style.css` rewritten; 10 chart hosts (5/venue); col3 labelled Hyperliquid — Outcomes | pending |
-| 4 | Verify offline + browser (subagent B + orchestrator) | `tsc --noEmit` + `npm run build` pass; at 1440×900 and 1280×800: no page scroll (`scrollHeight≤innerHeight`), 10 SVGs painted, depth y-axis shows `$`, 0 console errors | pending |
-| 5 | Push + PR against `spec/029-book-pregame-audit` (never merge) | PR URL recorded here | pending |
+| 1 | This spec + ADR 015 + branch (orchestrator) | Files exist; base branch named | `c1d6048` |
+| 2 | D3 charts lib + `d3` deps (subagent A) | `src/lib/charts.ts` exports contract above; `tsc --noEmit` clean on lib; USD helpers spot-checked vs raw JSON | `8e0bf84` |
+| 3 | App shell: 1:3:3 no-scroll layout, yoapp theme, USD readouts, no summary/export/collapse (orchestrator) | `App.vue`+`style.css` rewritten; 10 chart hosts (5/venue); col3 labelled Hyperliquid — Outcomes | `8e0bf84` |
+| 4 | Verify offline + browser (subagent B + orchestrator) | `tsc --noEmit` + `npm run build` pass; at 1440×900 and 1280×800: no page scroll (`scrollHeight≤innerHeight`), 10 SVGs painted, depth y-axis shows `$`, 0 console errors | `8e0bf84` (results below) |
+| 5 | Push + PR against `spec/029-book-pregame-audit` (never merge) | PR URL recorded here | PR #22 |
+
+## Results (orchestrator, 2026-12-17)
+
+- Subagent A: `charts.ts` D3 renderers + USD helpers; spot-check PM home_win
+  t=0: liquidity bid $67,862.5122 / ask $326,280.1203, cumulative totals
+  bid $81,689.2412 / ask $785,530.7050 — exact vs raw JSON. `tsc` clean.
+- Orchestrator polish after screenshot review: stacked readout cells
+  (no clipping at 177px col), transport wrap, depth-label halo,
+  frame-note hidden ≤850px height, right margin 14px.
+- Subagent B browser verify (1440×900 + 1280×800): PASS all — no scroll
+  (900/800 == innerHeight), cols 200/600/600 at 1440 (177.14/531.42 at
+  1280 = exact 1:3:3), 10 SVGs each ≥3 paths, depth ticks `$658.8k`…,
+  no Summary text, outcome/play/scrub/log10 controls work, 0 console
+  errors. Screenshots `/tmp/opencode/book-depth-034*.png`.
+- PR: https://github.com/yo-hermes-bot/poly-arb/pull/22 (base
+  `spec/029-book-pregame-audit`, not merged).
 
 ## Touched files (verified against working tree)
 
