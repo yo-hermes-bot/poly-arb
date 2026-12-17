@@ -13,8 +13,8 @@ const GRID = '#1e293b';
 const TEXT = '#94a3b8';
 const BID_COLOR = '#34d399';
 const ASK_COLOR = '#f87171';
-const FONT = '11px system-ui, sans-serif';
-const FONT_SMALL = '10px system-ui, sans-serif';
+const FONT = '13px system-ui, sans-serif';
+const FONT_SMALL = '12px system-ui, sans-serif';
 
 interface CtxSize {
   ctx: CanvasRenderingContext2D;
@@ -107,7 +107,7 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
     return;
   }
 
-  const plot: Plot = { x0: 52, y0: 14, x1: w - 10, y1: h - 24 };
+  const plot: Plot = { x0: 60, y0: 14, x1: w - 10, y1: h - 24 };
   const plotW = plot.x1 - plot.x0;
   const plotH = plot.y1 - plot.y0;
   if (plotW <= 0 || plotH <= 0) return;
@@ -255,7 +255,7 @@ export function drawSlippage(
     return;
   }
 
-  const plot: Plot = { x0: 46, y0: 30, x1: w - 10, y1: h - 24 };
+  const plot: Plot = { x0: 54, y0: 30, x1: w - 10, y1: h - 24 };
   const plotW = plot.x1 - plot.x0;
   const plotH = plot.y1 - plot.y0;
   if (plotW <= 0 || plotH <= 0) return;
@@ -477,7 +477,7 @@ function drawTimeSeries(
   }
 
   const plot: Plot = {
-    x0: 52,
+    x0: 60,
     y0: seriesDefs.length > 1 ? 24 : 12,
     x1: w - 10,
     y1: h - 24,
