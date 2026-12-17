@@ -161,6 +161,8 @@ Part 3 results (2026-12-17):
 - Follow-up (2026-12-17): all panel rows collapsible — per-panel figcaption toggle
   (▾/▸, `aria-expanded`, per venue) plus a Collapse all/Expand all control; expanding
   redraws via the existing `drawAll` watch. No data/JSON change.
+- Follow-up (2026-12-17): chart y-axes show 5 tick values (0/25/50/75/100% of domain;
+  depth-change ±max, ±max/2, 0) instead of 3; log10 liquidity keeps power-of-10 ticks.
 - Task 9 (Part 2 liquidity conclusion) still open — Part 3 draws no conclusion.
 
 ## Verification commands (offline-equivalent after Gamma cache)

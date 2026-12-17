@@ -126,9 +126,9 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
   const x = (price: number): number => plot.x0 + clipPrice(price) * plotW;
   const y = (cum: number): number => plot.y1 - (cum / ymax) * plotH;
 
-  // Grid: horizontal at 0, half, max (max labelled).
+  // Grid: horizontal at 0, quarters, max (max labelled).
   ctx.font = FONT_SMALL;
-  for (const frac of [0, 0.5, 1]) {
+  for (const frac of [0, 0.25, 0.5, 0.75, 1]) {
     const gy = y(ymax * frac);
     ctx.strokeStyle = GRID;
     ctx.lineWidth = 1;
@@ -299,9 +299,15 @@ export function drawSlippage(
     }
   });
 
-  // Grid: y at min, mid, max; verticals at tMin, 0, tMax.
+  // Grid: y at min, quarters, max; verticals at tMin, 0, tMax.
   ctx.font = FONT_SMALL;
-  for (const cents of [minCents, (minCents + maxCents) / 2, maxCents]) {
+  for (const cents of [
+    minCents,
+    minCents + range * 0.25,
+    (minCents + maxCents) / 2,
+    minCents + range * 0.75,
+    maxCents,
+  ]) {
     const gy = y(cents);
     ctx.strokeStyle = GRID;
     ctx.lineWidth = 1;
@@ -509,7 +515,7 @@ function drawTimeSeries(
       yTicks.push(val);
     }
   } else {
-    yTicks = [lo, (lo + hi) / 2, hi];
+    yTicks = [0, 0.25, 0.5, 0.75, 1].map((frac) => lo + (hi - lo) * frac);
   }
   for (const tick of yTicks) {
     const gy = yFor(tick);
@@ -709,7 +715,7 @@ export function drawDepthChange(
   const yFor = (value: number): number => zeroY - (value / maxAbs) * (plotH / 2);
 
   ctx.font = FONT_SMALL;
-  for (const value of [maxAbs, 0, -maxAbs]) {
+  for (const value of [maxAbs, maxAbs / 2, 0, -maxAbs / 2, -maxAbs]) {
     const gy = yFor(value);
     ctx.strokeStyle = value === 0 ? '#475569' : GRID;
     ctx.lineWidth = 1;
