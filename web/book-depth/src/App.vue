@@ -31,6 +31,14 @@ const GAMES: GameOption[] = [
   { slug: 'uel-oly-mil1-2026-11-26', title: 'Olympiakós vs AC Milan' },
 ];
 
+const COMPETITIONS: Record<string, string> = {
+  unl: 'UEFA Nations League',
+  ucl: 'UEFA Champions League',
+  uel: 'UEFA Europa League',
+  lal: 'La Liga',
+  sea: 'Serie A',
+};
+
 const OUTCOMES: Array<{ key: Outcome; label: string; short: string }> = [
   { key: 'home_win', label: 'Home win', short: 'Home' },
   { key: 'draw', label: 'Draw', short: 'Draw' },
@@ -132,6 +140,15 @@ const gameTitle = computed<string>(() => {
 const outcomeLabel = computed<string>(
   () => OUTCOMES.find((o) => o.key === outcome.value)?.label ?? outcome.value,
 );
+
+const competitionLabel = computed<string>(() => {
+  const prefix = slug.value.split('-')[0] ?? '';
+  return COMPETITIONS[prefix] ?? 'Football';
+});
+
+const koDateLabel = computed<string>(() => game.value?.ko_utc?.slice(0, 10) ?? '');
+const koClockLabel = computed<string>(() => game.value?.ko_utc?.slice(11, 16) ?? '');
+const inPlay = computed<boolean>(() => tSec.value >= 0);
 
 const tLabel = computed<string>(() => {
   const t = tSec.value;
@@ -512,53 +529,83 @@ onUnmounted(() => {
 
 <template>
   <div class="app">
-    <header class="app-header">
-      <div class="title-row">
-        <h1>Book depth</h1>
-        <span class="game-title">
-          {{ gameTitle }}
-          <span v-if="koUtcLabel">· KO {{ koUtcLabel }}</span>
-        </span>
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+          <rect x="1.5" y="3.5" width="17" height="13" rx="1" />
+          <line x1="10" y1="3.5" x2="10" y2="16.5" />
+          <circle cx="10" cy="10" r="2.6" />
+        </svg>
+        <span class="brand-name">Book depth</span>
+        <span class="brand-sub">poly-arb</span>
       </div>
 
-      <div class="controls">
-        <label for="game-select">
-          Game
-          <select id="game-select" v-model="slug" aria-label="Game">
-            <option
-              v-for="g in GAMES"
-              :key="g.slug"
-              :value="g.slug"
-            >
-              {{ g.title }}
-            </option>
-          </select>
-        </label>
-
-        <div class="segmented" role="group" aria-label="Outcome">
-          <button
-            v-for="o in OUTCOMES"
-            :key="o.key"
-            type="button"
-            :class="{ active: outcome === o.key }"
-            :aria-pressed="outcome === o.key"
-            :aria-label="`Outcome ${o.label}`"
-            @click="outcome = o.key"
+      <label class="field" for="game-select">
+        <span class="field-label">Match</span>
+        <select id="game-select" v-model="slug" aria-label="Game">
+          <option
+            v-for="g in GAMES"
+            :key="g.slug"
+            :value="g.slug"
           >
-            {{ o.short }}
-          </button>
-        </div>
+            {{ g.title }}
+          </option>
+        </select>
+      </label>
 
+      <div class="topbar-actions">
+        <button id="export-video" class="btn btn-primary" type="button" :disabled="!game || exporting" @click="exportVideo">{{ exporting ? `Exporting… ${exportPct}%` : 'Export video' }}</button>
+        <button v-if="exporting" id="export-cancel" class="btn" type="button" @click="cancelExport">Cancel</button>
+      </div>
+    </header>
+
+    <section class="hero" aria-label="Match">
+      <div class="hero-main">
+        <h1 class="match-title">{{ gameTitle }}</h1>
+        <p class="hero-meta">
+          {{ competitionLabel }}
+          <template v-if="koDateLabel"> · {{ koDateLabel }}</template>
+        </p>
+        <div class="outcome-row">
+          <div class="segmented" role="group" aria-label="Outcome">
+            <button
+              v-for="o in OUTCOMES"
+              :key="o.key"
+              type="button"
+              :class="{ active: outcome === o.key }"
+              :aria-pressed="outcome === o.key"
+              :aria-label="`Outcome ${o.label}`"
+              @click="outcome = o.key"
+            >
+              {{ o.short }}
+            </button>
+          </div>
+          <span class="phase" :class="{ live: inPlay }">{{ inPlay ? 'In play' : 'Pre-match' }}</span>
+        </div>
+      </div>
+
+      <div class="scoreboard">
+        <span class="scoreboard-k">Match clock</span>
+        <span class="scoreboard-clock">{{ tLabel }}</span>
+        <span class="scoreboard-wall">{{ wallClock }}</span>
+        <span class="scoreboard-ko">Kickoff {{ koClockLabel || '—' }} UTC</span>
+      </div>
+    </section>
+
+    <div class="transport">
+      <div class="transport-row">
         <button
+          class="play-btn"
           type="button"
           :aria-label="playing ? 'Pause' : 'Play'"
           @click="playing = !playing"
         >
-          {{ playing ? '❚❚ Pause' : '▶ Play' }}
+          <span class="play-icon" aria-hidden="true">{{ playing ? '❚❚' : '▶' }}</span>
+          <span>{{ playing ? 'Pause' : 'Play' }}</span>
         </button>
 
-        <label for="speed-select">
-          Speed
+        <label class="field" for="speed-select">
+          <span class="field-label">Speed</span>
           <select id="speed-select" v-model="speed" aria-label="Speed">
             <option v-for="s in SPEEDS" :key="s" :value="s">
               {{ s }}×
@@ -566,53 +613,54 @@ onUnmounted(() => {
           </select>
         </label>
 
-        <label for="liq-log">
+        <label class="check" for="liq-log">
           <input id="liq-log" v-model="liqLog" type="checkbox" />
           Liq log10
         </label>
 
-        <label for="spread-cap10">
+        <label class="check" for="spread-cap10">
           <input id="spread-cap10" v-model="spreadCap10" type="checkbox" />
-          Hide spread >10c
+          Hide spread &gt;10c
         </label>
 
         <button
           id="collapse-all"
+          class="btn btn-quiet"
           type="button"
           :aria-pressed="allCollapsed"
           @click="toggleAllPanels"
         >
           {{ allCollapsed ? 'Expand all' : 'Collapse all' }}
         </button>
-
-        <button id="export-video" type="button" :disabled="!game || exporting" @click="exportVideo">{{ exporting ? `Exporting… ${exportPct}%` : 'Export video' }}</button>
-        <button v-if="exporting" id="export-cancel" type="button" @click="cancelExport">Cancel export</button>
       </div>
 
       <div class="scrubber-row">
         <span class="t-label" aria-live="polite">{{ tLabel }}</span>
-        <input
-          type="range"
-          :min="tMin"
-          :max="tMax"
-          :step="frameStep"
-          :value="tSec"
-          aria-label="Scrub time"
-          @input="onScrub"
-        />
+        <div class="scrub-track">
+          <input
+            type="range"
+            :min="tMin"
+            :max="tMax"
+            :step="frameStep"
+            :value="tSec"
+            aria-label="Scrub time"
+            @input="onScrub"
+          />
+          <div class="tick-row" aria-hidden="true">
+            <span class="tick-min">{{ tMin }}</span>
+            <span class="tick-ko">KO</span>
+            <span class="tick-max">+{{ tMax }}</span>
+          </div>
+        </div>
         <span class="wall">{{ wallClock }}</span>
       </div>
-      <div class="tick-row" aria-hidden="true">
-        <span class="tick-min">{{ tMin }}</span>
-        <span class="tick-ko">KO</span>
-        <span class="tick-max">+{{ tMax }}</span>
-      </div>
+
       <div class="frame-note">5s frame = last book at/before t (hold-last) · no interpolation, no averaging</div>
 
       <div v-if="loading" class="status">Loading data/{{ slug }}.json…</div>
       <div v-else-if="error" class="status error" role="alert">{{ error }}</div>
       <div v-if="exportError" class="status error" role="alert">{{ exportError }}</div>
-    </header>
+    </div>
 
     <main v-if="game" class="venues">
       <section
@@ -621,21 +669,39 @@ onUnmounted(() => {
         class="venue"
         :aria-label="`${venue.label} ${outcomeLabel}`"
       >
-        <h2>{{ venue.short }} — {{ venue.label }} · {{ outcomeLabel }}</h2>
+        <header class="venue-head">
+          <div class="venue-title">
+            <span class="venue-mark" aria-hidden="true">{{ venue.short }}</span>
+            <h2>{{ venue.label }}</h2>
+            <span class="venue-outcome">{{ outcomeLabel }}</span>
+          </div>
 
-        <div class="readout">
-          <span><span class="k">mid</span>{{ readoutFor(venue.key).mid }}</span>
-          <span><span class="k">bid</span>{{ readoutFor(venue.key).bid }}</span>
-          <span><span class="k">ask</span>{{ readoutFor(venue.key).ask }}</span>
-          <span><span class="k">spread</span>{{ readoutFor(venue.key).spread }}</span>
-          <span><span class="k">depth5 bid</span>{{ readoutFor(venue.key).depthBid }}</span>
-          <span><span class="k">depth5 ask</span>{{ readoutFor(venue.key).depthAsk }}</span>
-          <span><span class="k">liq≤5c bid</span>{{ readoutFor(venue.key).liqBid }}</span>
-          <span><span class="k">liq≤5c ask</span>{{ readoutFor(venue.key).liqAsk }}</span>
-          <span><span class="k">liq≤5c tot</span>{{ readoutFor(venue.key).liqTotal }}</span>
-          <span><span class="k">$100 buy</span>{{ readoutFor(venue.key).buy100 }}</span>
-          <span><span class="k">$100 sell</span>{{ readoutFor(venue.key).sell100 }}</span>
-        </div>
+          <div class="venue-primary">
+            <div class="stat">
+              <span class="stat-k">mid</span>
+              <span class="stat-v">{{ readoutFor(venue.key).mid }}</span>
+            </div>
+            <div class="stat">
+              <span class="stat-k">spread</span>
+              <span class="stat-v">{{ readoutFor(venue.key).spread }}</span>
+            </div>
+            <div class="stat">
+              <span class="stat-k">liq ≤5c</span>
+              <span class="stat-v">{{ readoutFor(venue.key).liqTotal }}</span>
+            </div>
+          </div>
+
+          <dl class="venue-secondary">
+            <div><dt>bid</dt><dd>{{ readoutFor(venue.key).bid }}</dd></div>
+            <div><dt>ask</dt><dd>{{ readoutFor(venue.key).ask }}</dd></div>
+            <div><dt>depth5 bid</dt><dd>{{ readoutFor(venue.key).depthBid }}</dd></div>
+            <div><dt>depth5 ask</dt><dd>{{ readoutFor(venue.key).depthAsk }}</dd></div>
+            <div><dt>liq≤5c bid</dt><dd>{{ readoutFor(venue.key).liqBid }}</dd></div>
+            <div><dt>liq≤5c ask</dt><dd>{{ readoutFor(venue.key).liqAsk }}</dd></div>
+            <div><dt>$100 buy</dt><dd>{{ readoutFor(venue.key).buy100 }}</dd></div>
+            <div><dt>$100 sell</dt><dd>{{ readoutFor(venue.key).sell100 }}</dd></div>
+          </dl>
+        </header>
 
         <figure class="panel">
           <figcaption>
@@ -646,9 +712,9 @@ onUnmounted(() => {
               @click="togglePanel(panelKey(venue.key, 'depth'))"
             >
               <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'depth')) ? '▸' : '▾' }}</span>
-              <span>Depth map — cumulative size vs price</span>
+              <span>Depth map</span>
             </button>
-            <span class="sub">Cum. size outward from best bid/ask · dashed = mid</span>
+            <span class="sub">Cumulative size outward from best bid/ask · dashed = mid</span>
           </figcaption>
           <canvas
             v-show="!isCollapsed(panelKey(venue.key, 'depth'))"
@@ -668,9 +734,9 @@ onUnmounted(() => {
               @click="togglePanel(panelKey(venue.key, 'slip'))"
             >
               <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'slip')) ? '▸' : '▾' }}</span>
-              <span>Slippage (cents) — buy solid, sell dashed, by size</span>
+              <span>Slippage, cents</span>
             </button>
-            <span class="sub">Walk asks (buy) / bids (sell) for $X · slip vs best · ✕ = insufficient depth</span>
+            <span class="sub">Buy solid, sell dashed, by size · walk asks (buy) / bids (sell) for $X · slip vs best · ✕ = insufficient depth</span>
           </figcaption>
           <canvas
             v-show="!isCollapsed(panelKey(venue.key, 'slip'))"
@@ -690,9 +756,9 @@ onUnmounted(() => {
               @click="togglePanel(panelKey(venue.key, 'spread'))"
             >
               <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'spread')) ? '▸' : '▾' }}</span>
-              <span>Spread (cents) — ask − bid · walk to cursor</span>
+              <span>Spread, cents</span>
             </button>
-            <span v-if="spreadCap10" class="delta">off >10c</span>
+            <span v-if="spreadCap10" class="delta">off &gt;10c</span>
             <span class="sub">{{ spreadCap10 ? '(best ask − best bid)×100¢ of held book at t · >10¢ excluded, dotted = cut-off' : '(best ask − best bid)×100¢ of held book at t · not a 5s aggregate' }}</span>
           </figcaption>
           <canvas
@@ -713,10 +779,10 @@ onUnmounted(() => {
               @click="togglePanel(panelKey(venue.key, 'liq'))"
             >
               <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'liq')) ? '▸' : '▾' }}</span>
-              <span>Liquidity ≤5c of mid — bid/ask size · walk to cursor</span>
+              <span>Liquidity ≤5c of mid</span>
             </button>
             <span class="delta">{{ liqLog ? 'log10' : 'linear' }}</span>
-            <span class="sub">Σ sizes priced within mid±5¢ · mid=(bid+ask)/2 · shares</span>
+            <span class="sub">Bid/ask size · walk to cursor · Σ sizes priced within mid±5¢ · mid=(bid+ask)/2 · shares</span>
           </figcaption>
           <canvas
             v-show="!isCollapsed(panelKey(venue.key, 'liq'))"
@@ -730,38 +796,42 @@ onUnmounted(() => {
     </main>
 
     <div v-else class="placeholder">
-      No game loaded yet. The app fetches
-      <code>data/{{ slug }}.json</code> at runtime.
+      <p>No game loaded yet.</p>
+      <p>The app fetches <code>data/{{ slug }}.json</code> at runtime.</p>
     </div>
 
     <section class="summary" aria-label="Summary">
-      <h2>Summary — {{ gameTitle }}</h2>
-      <p class="note">
-        Median depth5 total and median $500 buy slip (cents, ok only):
-        pre = t in [-600, -60), post = t in (60, 600].
-      </p>
-      <table class="summary-table">
-        <thead>
-          <tr>
-            <th scope="col">Venue</th>
-            <th scope="col">Outcome</th>
-            <th scope="col">Depth5 pre</th>
-            <th scope="col">Depth5 post</th>
-            <th scope="col">$500 buy slip pre</th>
-            <th scope="col">$500 buy slip post</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in summaryRows" :key="row.key">
-            <td>{{ row.venue }}</td>
-            <td>{{ row.outcome }}</td>
-            <td>{{ fmtMedian(row.depthPre) }}</td>
-            <td>{{ fmtMedian(row.depthPost) }}</td>
-            <td>{{ fmtMedian(row.slipPre, 'c') }}</td>
-            <td>{{ fmtMedian(row.slipPost, 'c') }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <header class="summary-head">
+        <h2>Summary</h2>
+        <p class="note">
+          Median depth5 total and median $500 buy slip (cents, ok only):
+          pre = t in [-600, -60), post = t in (60, 600].
+        </p>
+      </header>
+      <div class="table-wrap">
+        <table class="summary-table">
+          <thead>
+            <tr>
+              <th scope="col">Venue</th>
+              <th scope="col">Outcome</th>
+              <th scope="col">Depth5 pre</th>
+              <th scope="col">Depth5 post</th>
+              <th scope="col">$500 buy slip pre</th>
+              <th scope="col">$500 buy slip post</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in summaryRows" :key="row.key">
+              <td>{{ row.venue }}</td>
+              <td>{{ row.outcome }}</td>
+              <td>{{ fmtMedian(row.depthPre) }}</td>
+              <td>{{ fmtMedian(row.depthPost) }}</td>
+              <td>{{ fmtMedian(row.slipPre, 'c') }}</td>
+              <td>{{ fmtMedian(row.slipPost, 'c') }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <footer class="app-footer">
