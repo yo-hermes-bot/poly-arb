@@ -56,6 +56,9 @@ of kept/dropped games before any downstream use of the filtered set.
 | 15 | Composite canvas lib `src/lib/export.ts` (subagent A) | `drawComposite`/`pickVideoMimeType`/`videoExtension` per contract below; `tsc --noEmit` clean | `519a00e` |
 | 16 | App export wiring: button, recorder loop, download (subagent B) | `Export video`→progress/Cancel, ~24s fixed pace, position restored, inline error if unsupported; `npm run build` passes | `519a00e` |
 | 17 | Verify: build + agent-browser export run (orchestrator) | Blob >0 bytes with expected MIME, button state restored, screenshot; checklist clean | `519a00e` |
+| 18 | Composite lib 1080p + drop depth-change panel, export only (subagent A) | `src/lib/export.ts`: `EXPORT_WIDTH=1080`, `EXPORT_HEIGHT=1920`, `PANELS` without `change` (depth/slip/spread/liq), layout+fonts ×1.5 per Part 6 contract; `tsc --noEmit` clean | — |
+| 19 | App export wiring: bitrate bump (subagent B) | `src/App.vue`: `videoBitsPerSecond` 5_000_000→12_000_000 only; page depth-change panel/draw untouched; `npm run build` passes (orchestrator runs) | — |
+| 20 | Verify: build + agent-browser 1080p export run (orchestrator) | Blob >0 bytes, probed video 1080×1920 + expected MIME, 8 panels / no `Depth change since KO` label in composite, page still 10 canvases, button restored, screenshot; checklist clean | — |
 
 ## Touched files (verified against working tree)
 
@@ -71,7 +74,9 @@ of kept/dropped games before any downstream use of the filtered set.
 | `script/arb_config/gamma.py` | yes | reference only (`_kickoff`, `gameStartTime` parsing); not modified |
 | `adr/003-book-depth-animation.md` | new | Part 2 decisions D7-D12 |
 | `adr/004-video-export.md` | new | Part 5 decisions D20-D22 |
-| `web/book-depth/src/lib/export.ts` | new | Part 5 composite canvas + MIME helpers (no Vue import) |
+| `adr/005-video-export-1080p.md` | new | Part 6 decisions D23-D25 (supersedes D20 size/panels, D22 bitrate) |
+| `web/book-depth/src/lib/export.ts` | new | Part 5 composite canvas + MIME helpers (no Vue import); Part 6: 1080×1920, 4 panels/venue |
+| `web/book-depth/src/App.vue` | yes | Part 6: export bitrate only (page panels unchanged) |
 | `script/book_audit/frames.py` | new | frame extraction (Part 2 Task 6) |
 | `web/book-depth/package.json` (+vite/vue/ts configs) | new | Vue app scaffold |
 | `web/book-depth/src/**` | new | synced depth/slippage/delta panels + Part 3 spread/liquidity panels |
@@ -252,6 +257,55 @@ Part 5 results (2026-12-17, orchestrator integration):
   `>10c excluded` strip marks the cut-off region when values were excluded,
   subtitle switches live; readout unchanged. E.g. `ucl-spo-mnu` HL home spike
   47.2c @+540s removed, axis max 47.3c→6.1c).
+
+## Part 6 — Video export 1080p, drop depth-change panel (added 2026-12-17, human go)
+
+Human request: change video extraction in `web/` to remove depth change and
+export at 1080p. Scope is the **export composite only** — the web page depth-change
+panel, `drawDepthChange`, and all frame JSON stay as-is.
+
+Orchestration: supreme orchestrator (spec/ADR, integration, verify, commit/PR,
+never merge); subagent A = `export.ts`, subagent B = `App.vue` bitrate line
+(disjoint files, contract below).
+
+| # | Decision | Value |
+|---|---|---|
+| D23 | Resolution | Portrait `1080×1920` (1.5× D20 `720×1280`, same 9:16 share format; "1080p" = short side 1080). All layout constants/fonts ×1.5 below. Landscape rejected: would break D20 portrait layout for no stated need |
+| D24 | Panels in export | `change` removed: 4 panels/venue (depth, slip, spread, liq), 8 total. Page keeps all 10 canvases (D14 unchanged). Freed height redistributes equally via existing `panelHeight` calc |
+| D25 | Bitrate | `videoBitsPerSecond` 5_000_000 → 12_000_000 (≈2.25× pixels at same bits/pixel). MIME order, 10fps pace, filename, cancel/restore (D21/D22) unchanged |
+
+`src/lib/export.ts` contract (subagents must match exactly):
+
+```ts
+export const EXPORT_WIDTH = 1080;
+export const EXPORT_HEIGHT = 1920;
+// PANELS (order preserved, 'change' deleted):
+// depth 'Depth map', slip 'Slippage (cents)', spread 'Spread (cents)', liq 'Liquidity ≤5c of mid'
+// Layout (×1.5 of Part 5): MARGIN=18, COLUMN_GAP=18, COLUMN_WIDTH=513
+//   (18+513+18+513+18=1080), HEADER_HEIGHT=96, VENUE_HEADER_HEIGHT=78,
+//   PANEL_GAP=12, TITLE_MAX_WIDTH=705
+// Fonts/offsets (×1.5, rounded): title bold 30, subtitle 18 @+39, clock bold 27,
+//   wallClock 18 @+36, venue head bold 20, venue lines 17 @+27/+51,
+//   panel label 17 @y+9, 'no book' 17; panel inner pad 9, label band 33, availW-18, availH-42
+// drawComposite signature, letterbox drawImage, pickVideoMimeType, videoExtension unchanged
+```
+
+Known limitation carried over (unchanged by Part 6): composite upscales the live
+page canvases via `drawImage` (D20), so export sharpness tracks page DPR/size;
+true 1080p-native re-render would be a separate part. File size grows ~2.25×
+at D25 bitrate for the same ~24s clip.
+
+Part 6 results (2026-12-17, orchestrator integration):
+
+- Subagent A landed per contract (+ panel-label x 8→12, ×1.5); B one-line
+  bitrate diff verified. `tsc --noEmit` + `npm run build` OK.
+- Verified: agent-browser on 4173 — page still 10/10 canvases incl. depth-change;
+  full export run: mid-run `Exporting… 29%` + Cancel, then MP4 blob 2,446,636
+  bytes (`video/mp4;codecs=avc1`), button restored, no errors. Probed via
+  `<video>` metadata: 1080×1920, duration 27.9s. Frame screenshot
+  `/tmp/opencode/book029-part6-export-frame.png`: 4 panels/venue
+  (Depth map/Slippage/Spread/Liquidity), no Depth change label, ×1.5 text.
+- `ruff format .` + `ruff check .` + `ty check` + `git diff --check` clean.
 
 ## Verification commands (offline-equivalent after Gamma cache)
 

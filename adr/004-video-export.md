@@ -1,6 +1,7 @@
 # ADR 004 — Video export (spec 029 Part 5)
 
-Status: accepted 2026-12-17 (human decisions D20-D22 in spec 029).
+Status: accepted 2026-12-17 (human decisions D20-D22 in spec 029); partially
+superseded by ADR 005 (resolution/panels D20, bitrate in D22).
 
 ## Context
 
