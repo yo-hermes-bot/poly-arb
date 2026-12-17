@@ -597,7 +597,7 @@ onUnmounted(() => {
 
         <label for="spread-cap10">
           <input id="spread-cap10" v-model="spreadCap10" type="checkbox" />
-          Spread cap 10c
+          Hide spread >10c
         </label>
 
         <button
@@ -739,8 +739,8 @@ onUnmounted(() => {
               <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'spread')) ? '▸' : '▾' }}</span>
               <span>Spread (cents) — ask − bid, −600…+600s</span>
             </button>
-            <span v-if="spreadCap10" class="delta">cap 10c</span>
-            <span class="sub">(best ask − best bid)×100¢ of held book at t · not a 5s aggregate</span>
+            <span v-if="spreadCap10" class="delta">off >10c</span>
+            <span class="sub">{{ spreadCap10 ? '(best ask − best bid)×100¢ of held book at t · >10¢ excluded, dotted = cut-off' : '(best ask − best bid)×100¢ of held book at t · not a 5s aggregate' }}</span>
           </figcaption>
           <canvas
             v-show="!isCollapsed(panelKey(venue.key, 'spread'))"
