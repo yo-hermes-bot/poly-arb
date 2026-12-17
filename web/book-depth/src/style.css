@@ -224,6 +224,18 @@ figure.panel figcaption {
   flex-wrap: wrap;
 }
 
+figure.panel figcaption .sub {
+  flex-basis: 100%;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.frame-note {
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
 figure.panel figcaption .delta {
   font-variant-numeric: tabular-nums;
   color: #cbd5e1;
