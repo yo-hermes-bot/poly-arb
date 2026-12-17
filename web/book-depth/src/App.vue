@@ -52,6 +52,7 @@ const tIndex = ref<number>(120);
 const playing = ref<boolean>(false);
 const speed = ref<number>(1);
 const liqLog = ref<boolean>(false);
+const spreadCap10 = ref<boolean>(false);
 const game = ref<GameData | null>(null);
 const loading = ref<boolean>(false);
 const error = ref<string>('');
@@ -322,7 +323,14 @@ function drawAll(): void {
     if (changeCanvas) {
       drawDepthChange(changeCanvas, frame, baselineFrameAt(venue.key));
     }
-    if (spreadCanvas) drawSpread(spreadCanvas, framesFor(venue.key), tIndex.value);
+    if (spreadCanvas) {
+      drawSpread(
+        spreadCanvas,
+        framesFor(venue.key),
+        tIndex.value,
+        spreadCap10.value ? 10 : null,
+      );
+    }
     if (liqCanvas) drawLiquidity(liqCanvas, framesFor(venue.key), tIndex.value, liqLog.value);
   }
 }
@@ -494,7 +502,7 @@ watch(slug, (target: string) => {
 });
 
 watch(
-  [game, outcome, tIndex, liqLog, collapsedPanels],
+  [game, outcome, tIndex, liqLog, spreadCap10, collapsedPanels],
   () => {
     void nextTick(drawAll);
   },
@@ -585,6 +593,11 @@ onUnmounted(() => {
         <label for="liq-log">
           <input id="liq-log" v-model="liqLog" type="checkbox" />
           Liq log10
+        </label>
+
+        <label for="spread-cap10">
+          <input id="spread-cap10" v-model="spreadCap10" type="checkbox" />
+          Spread cap 10c
         </label>
 
         <button
@@ -726,7 +739,8 @@ onUnmounted(() => {
               <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'spread')) ? '▸' : '▾' }}</span>
               <span>Spread (cents) — ask − bid, −600…+600s</span>
             </button>
-            <span class="sub">(best ask − best bid)×100¢ of held book at t · not a 5s average</span>
+            <span v-if="spreadCap10" class="delta">cap 10c</span>
+            <span class="sub">(best ask − best bid)×100¢ of held book at t · not a 5s aggregate</span>
           </figcaption>
           <canvas
             v-show="!isCollapsed(panelKey(venue.key, 'spread'))"

@@ -607,17 +607,22 @@ function drawTimeSeries(
   ctx.textAlign = 'left';
 }
 
-/** Spread (cents) over the full −600…+600s window, cursor at current frame. */
+/** Spread (cents) over the full −600…+600s window, optionally capped at capCents. */
 export function drawSpread(
   canvas: HTMLCanvasElement,
   frames: Frame[],
   uptoIndex: number,
+  capCents: number | null = null,
 ): void {
+  const values = frames.map((f) => {
+    const value = spreadCents(f);
+    return value === null || capCents === null ? value : Math.min(value, capCents);
+  });
   drawTimeSeries(
     canvas,
     frames,
     uptoIndex,
-    [{ values: frames.map((f) => spreadCents(f)), color: '#fbbf24', label: 'spread' }],
+    [{ values, color: '#fbbf24', label: 'spread' }],
     false,
     (value) => `${value.toFixed(1)}c`,
   );
