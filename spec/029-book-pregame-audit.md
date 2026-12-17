@@ -158,6 +158,9 @@ Part 3 results (2026-12-17):
   log toggle checks + redraws (`log10` figcaption). Screenshots:
   `/tmp/opencode/book029-part3-{preKOminus1m,KO,postKOplus5m,postKOlog}.png`.
 - `uv run ruff format .` + `ruff check .` + `ty check` + `git diff --check` clean.
+- Follow-up (2026-12-17): all panel rows collapsible — per-panel figcaption toggle
+  (▾/▸, `aria-expanded`, per venue) plus a Collapse all/Expand all control; expanding
+  redraws via the existing `drawAll` watch. No data/JSON change.
 - Task 9 (Part 2 liquidity conclusion) still open — Part 3 draws no conclusion.
 
 ## Verification commands (offline-equivalent after Gamma cache)

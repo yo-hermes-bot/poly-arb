@@ -56,6 +56,41 @@ function setCanvasRef(key: string): (el: Element | null) => void {
   };
 }
 
+const PANEL_KEYS = ['depth', 'slip', 'change', 'spread', 'liq'] as const;
+type PanelKey = (typeof PANEL_KEYS)[number];
+
+const collapsedPanels = ref<Record<string, boolean>>({});
+
+function panelKey(venueKey: VenueKey, panel: PanelKey): string {
+  return `${venueKey}-${panel}`;
+}
+
+function isCollapsed(key: string): boolean {
+  return collapsedPanels.value[key] === true;
+}
+
+function togglePanel(key: string): void {
+  collapsedPanels.value = { ...collapsedPanels.value, [key]: !isCollapsed(key) };
+}
+
+const allCollapsed = computed<boolean>(() =>
+  VENUES.every((venue) =>
+    PANEL_KEYS.every((panel) => isCollapsed(panelKey(venue.key, panel))),
+  ),
+);
+
+function toggleAllPanels(): void {
+  const next: Record<string, boolean> = {};
+  if (!allCollapsed.value) {
+    for (const venue of VENUES) {
+      for (const panel of PANEL_KEYS) {
+        next[panelKey(venue.key, panel)] = true;
+      }
+    }
+  }
+  collapsedPanels.value = next;
+}
+
 const frameStep = computed<number>(() => game.value?.frame_step_s ?? 5);
 const tMin = computed<number>(() => game.value?.t_min_s ?? -600);
 const tMax = computed<number>(() => game.value?.t_max_s ?? 600);
@@ -331,7 +366,7 @@ watch(slug, (target: string) => {
 });
 
 watch(
-  [game, outcome, tIndex, liqLog],
+  [game, outcome, tIndex, liqLog, collapsedPanels],
   () => {
     void nextTick(drawAll);
   },
@@ -423,6 +458,15 @@ onUnmounted(() => {
           <input id="liq-log" v-model="liqLog" type="checkbox" />
           Liq log10
         </label>
+
+        <button
+          id="collapse-all"
+          type="button"
+          :aria-pressed="allCollapsed"
+          @click="toggleAllPanels"
+        >
+          {{ allCollapsed ? 'Expand all' : 'Collapse all' }}
+        </button>
       </div>
 
       <div class="scrubber-row">
@@ -473,9 +517,18 @@ onUnmounted(() => {
 
         <figure class="panel">
           <figcaption>
-            <span>Depth map — cumulative size vs price</span>
+            <button
+              type="button"
+              class="panel-toggle"
+              :aria-expanded="!isCollapsed(panelKey(venue.key, 'depth'))"
+              @click="togglePanel(panelKey(venue.key, 'depth'))"
+            >
+              <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'depth')) ? '▸' : '▾' }}</span>
+              <span>Depth map — cumulative size vs price</span>
+            </button>
           </figcaption>
           <canvas
+            v-show="!isCollapsed(panelKey(venue.key, 'depth'))"
             :ref="setCanvasRef(`${venue.key}-depth`)"
             class="chart"
             role="img"
@@ -485,9 +538,18 @@ onUnmounted(() => {
 
         <figure class="panel">
           <figcaption>
-            <span>Slippage (cents) — buy solid, sell dashed, by size</span>
+            <button
+              type="button"
+              class="panel-toggle"
+              :aria-expanded="!isCollapsed(panelKey(venue.key, 'slip'))"
+              @click="togglePanel(panelKey(venue.key, 'slip'))"
+            >
+              <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'slip')) ? '▸' : '▾' }}</span>
+              <span>Slippage (cents) — buy solid, sell dashed, by size</span>
+            </button>
           </figcaption>
           <canvas
+            v-show="!isCollapsed(panelKey(venue.key, 'slip'))"
             :ref="setCanvasRef(`${venue.key}-slip`)"
             class="chart"
             role="img"
@@ -497,10 +559,19 @@ onUnmounted(() => {
 
         <figure class="panel">
           <figcaption>
-            <span>Depth change since KO (1c bins)</span>
+            <button
+              type="button"
+              class="panel-toggle"
+              :aria-expanded="!isCollapsed(panelKey(venue.key, 'change'))"
+              @click="togglePanel(panelKey(venue.key, 'change'))"
+            >
+              <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'change')) ? '▸' : '▾' }}</span>
+              <span>Depth change since KO (1c bins)</span>
+            </button>
             <span class="delta">{{ depthDeltaLabel(venue.key) }}</span>
           </figcaption>
           <canvas
+            v-show="!isCollapsed(panelKey(venue.key, 'change'))"
             :ref="setCanvasRef(`${venue.key}-change`)"
             class="chart change"
             role="img"
@@ -510,9 +581,18 @@ onUnmounted(() => {
 
         <figure class="panel">
           <figcaption>
-            <span>Spread (cents) — ask − bid, −600…+600s</span>
+            <button
+              type="button"
+              class="panel-toggle"
+              :aria-expanded="!isCollapsed(panelKey(venue.key, 'spread'))"
+              @click="togglePanel(panelKey(venue.key, 'spread'))"
+            >
+              <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'spread')) ? '▸' : '▾' }}</span>
+              <span>Spread (cents) — ask − bid, −600…+600s</span>
+            </button>
           </figcaption>
           <canvas
+            v-show="!isCollapsed(panelKey(venue.key, 'spread'))"
             :ref="setCanvasRef(`${venue.key}-spread`)"
             class="chart"
             role="img"
@@ -522,10 +602,19 @@ onUnmounted(() => {
 
         <figure class="panel">
           <figcaption>
-            <span>Liquidity ≤5c of mid — bid/ask size, −600…+600s</span>
+            <button
+              type="button"
+              class="panel-toggle"
+              :aria-expanded="!isCollapsed(panelKey(venue.key, 'liq'))"
+              @click="togglePanel(panelKey(venue.key, 'liq'))"
+            >
+              <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'liq')) ? '▸' : '▾' }}</span>
+              <span>Liquidity ≤5c of mid — bid/ask size, −600…+600s</span>
+            </button>
             <span class="delta">{{ liqLog ? 'log10' : 'linear' }}</span>
           </figcaption>
           <canvas
+            v-show="!isCollapsed(panelKey(venue.key, 'liq'))"
             :ref="setCanvasRef(`${venue.key}-liq`)"
             class="chart"
             role="img"
