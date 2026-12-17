@@ -1,6 +1,7 @@
 /* Book depth dashboard - "floodlit paper" light system (ADR 008). */
 
 :root {
+  color-scheme: light;
   --paper: #f1f2ed;
   --surface: #ffffff;
   --ink: #16190f;
@@ -8,9 +9,16 @@
   --muted: #656c5f;
   --line: #dadcd2;
   --line-strong: #c6c9bd;
+  --grid: #e3e5dc;
+  --ink-hover: #2a2f22;
+  --shade: rgba(22, 25, 15, 0.06);
   --bid: #0b7a4b;
   --ask: #c43d2b;
   --spread: #8a6410;
+  --slip-10: #3b6fd4;
+  --slip-100: #0b7a4b;
+  --slip-500: #8a6410;
+  --slip-1000: #b03a8c;
   --radius: 10px;
   --radius-sm: 6px;
   --font-sans:
@@ -20,12 +28,29 @@
     'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 }
 
-* {
-  box-sizing: border-box;
+[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #12150e;
+  --surface: #1a1e15;
+  --ink: #f0f1e8;
+  --text: #d4d7c9;
+  --muted: #9aa18c;
+  --line: #2b3024;
+  --line-strong: #3e4534;
+  --grid: #272c21;
+  --ink-hover: #dcded2;
+  --shade: rgba(240, 241, 232, 0.08);
+  --bid: #46c98d;
+  --ask: #ef7b66;
+  --spread: #d9a83f;
+  --slip-10: #7aa2ff;
+  --slip-100: #46c98d;
+  --slip-500: #d9a83f;
+  --slip-1000: #e98bc9;
 }
 
-html {
-  color-scheme: light;
+* {
+  box-sizing: border-box;
 }
 
 body {
@@ -175,8 +200,8 @@ select:hover {
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #2a2f22;
-  border-color: #2a2f22;
+  background: var(--ink-hover);
+  border-color: var(--ink-hover);
 }
 
 .btn-quiet {
@@ -187,7 +212,7 @@ select:hover {
 
 .btn-quiet:hover:not(:disabled) {
   color: var(--ink);
-  background: rgba(22, 25, 15, 0.05);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
 
 /* ── Scoreboard hero ─────────────────────────────────────── */
@@ -275,7 +300,7 @@ select:hover {
 
 .phase.live::before {
   background: var(--bid);
-  box-shadow: 0 0 0 3px rgba(11, 122, 75, 0.16);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bid) 18%, transparent);
 }
 
 .scoreboard {
@@ -349,7 +374,7 @@ select:hover {
 }
 
 .play-btn:hover {
-  background: #2a2f22;
+  background: var(--ink-hover);
 }
 
 .play-icon {

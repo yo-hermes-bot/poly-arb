@@ -66,6 +66,14 @@ const exporting = ref<boolean>(false);
 const exportPct = ref<number>(0);
 const exportError = ref<string>('');
 
+type Theme = 'light' | 'dark';
+
+const THEME_KEY = 'book-depth-theme';
+
+const theme = ref<Theme>(
+  document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
+);
+
 let exportCancelRequested = false;
 
 /** Waits for the given number of milliseconds. */
@@ -166,8 +174,6 @@ const wallClock = computed<string>(() => {
   if (Number.isNaN(date.getTime())) return '— UTC';
   return `${date.toISOString().slice(11, 19)} UTC`;
 });
-
-const koUtcLabel = computed<string>(() => game.value?.ko_utc ?? '');
 
 function framesFor(venueKey: VenueKey): Frame[] {
   const asset = game.value?.venues?.[venueKey]?.assets?.[outcome.value];
@@ -331,20 +337,23 @@ function drawAll(): void {
 function compositeMeta(): CompositeMeta {
   return {
     title: gameTitle.value,
-    subtitle: `KO ${koUtcLabel.value}`,
+    competition: competitionLabel.value,
+    date: koDateLabel.value,
+    outcomeLabel: outcomeLabel.value,
+    phase: inPlay.value ? 'In play' : 'Pre-match',
     clock: tLabel.value,
     wallClock: wallClock.value,
-    outcomeLabel: outcomeLabel.value,
+    koClock: koClockLabel.value,
     venues: VENUES.map((v) => {
       const r = readoutFor(v.key);
       return {
         key: v.key,
         short: v.short,
         label: v.label,
-        lines: [
-          `mid ${r.mid} · bid ${r.bid} · ask ${r.ask} · spread ${r.spread}`,
-          `liq≤5c tot ${r.liqTotal} · $100 buy ${r.buy100} · sell ${r.sell100}`,
-        ] as [string, string],
+        mid: r.mid,
+        spread: r.spread,
+        liq: r.liqTotal,
+        detail: `bid/ask ${r.bid}/${r.ask} · depth5 ${r.depthBid}/${r.depthAsk} · $100 ${r.buy100}/${r.sell100}`,
       };
     }),
   };
@@ -490,6 +499,15 @@ watch(playing, (isPlaying: boolean) => {
   }
 });
 
+watch(theme, (value: Theme) => {
+  document.documentElement.dataset.theme = value;
+  localStorage.setItem(THEME_KEY, value);
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', value === 'dark' ? '#12150e' : '#f1f2ed');
+  void nextTick(drawAll);
+});
+
 watch(slug, (target: string) => {
   void loadGame(target);
 });
@@ -554,6 +572,24 @@ onUnmounted(() => {
       </label>
 
       <div class="topbar-actions">
+        <div class="segmented theme-toggle" role="group" aria-label="Theme">
+          <button
+            type="button"
+            :class="{ active: theme === 'light' }"
+            :aria-pressed="theme === 'light'"
+            @click="theme = 'light'"
+          >
+            Light
+          </button>
+          <button
+            type="button"
+            :class="{ active: theme === 'dark' }"
+            :aria-pressed="theme === 'dark'"
+            @click="theme = 'dark'"
+          >
+            Dark
+          </button>
+        </div>
         <button id="export-video" class="btn btn-primary" type="button" :disabled="!game || exporting" @click="exportVideo">{{ exporting ? `Exporting… ${exportPct}%` : 'Export video' }}</button>
         <button v-if="exporting" id="export-cancel" class="btn" type="button" @click="cancelExport">Cancel export</button>
       </div>

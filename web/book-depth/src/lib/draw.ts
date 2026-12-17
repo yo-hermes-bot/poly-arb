@@ -1,18 +1,8 @@
+import { chartPalette } from './palette';
 import type { Frame, SlipEntry } from './types';
 
 export const SLIP_SIZES = ['10', '100', '500', '1000'] as const;
 
-export const SLIP_COLORS: Record<string, string> = {
-  '10': '#3b6fd4',
-  '100': '#0b7a4b',
-  '500': '#8a6410',
-  '1000': '#b03a8c',
-};
-
-const GRID = '#e3e5dc';
-const TEXT = '#656c5f';
-const BID_COLOR = '#0b7a4b';
-const ASK_COLOR = '#c43d2b';
 const FONT = '13px "IBM Plex Mono", ui-monospace, monospace';
 const FONT_SMALL = '12px "IBM Plex Mono", ui-monospace, monospace';
 
@@ -58,8 +48,9 @@ function prep(canvas: HTMLCanvasElement): CtxSize | null {
 }
 
 function drawEmpty(ctx: CanvasRenderingContext2D, w: number, h: number, label = 'no book'): void {
+  const p = chartPalette();
   ctx.font = FONT;
-  ctx.fillStyle = TEXT;
+  ctx.fillStyle = p.muted;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, w / 2, h / 2);
@@ -101,6 +92,7 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
   const prepared = prep(canvas);
   if (!prepared) return;
   const { ctx, w, h } = prepared;
+  const p = chartPalette();
 
   if (!frame || (frame.bids.length === 0 && frame.asks.length === 0)) {
     drawEmpty(ctx, w, h);
@@ -125,13 +117,13 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
   ctx.font = FONT_SMALL;
   for (const frac of [0, 0.25, 0.5, 0.75, 1]) {
     const gy = y(ymax * frac);
-    ctx.strokeStyle = GRID;
+    ctx.strokeStyle = p.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(plot.x0, gy);
     ctx.lineTo(plot.x1, gy);
     ctx.stroke();
-    ctx.fillStyle = TEXT;
+    ctx.fillStyle = p.muted;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.fillText(formatSize(ymax * frac), plot.x0 - 5, gy);
@@ -141,9 +133,9 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   for (const tick of [0, 0.25, 0.5, 0.75, 1]) {
-    ctx.fillStyle = TEXT;
+    ctx.fillStyle = p.muted;
     ctx.fillText(tick.toFixed(2).replace(/0$/, ''), x(tick), plot.y1 + 5);
-    ctx.strokeStyle = GRID;
+    ctx.strokeStyle = p.grid;
     ctx.beginPath();
     ctx.moveTo(x(tick), plot.y0);
     ctx.lineTo(x(tick), plot.y1);
@@ -152,7 +144,7 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
 
   // Spread shading between best bid and best ask.
   if (frame.best_bid !== null && frame.best_ask !== null && frame.best_ask >= frame.best_bid) {
-    ctx.fillStyle = 'rgba(22, 25, 15, 0.06)';
+    ctx.fillStyle = p.shade;
     ctx.fillRect(x(frame.best_bid), plot.y0, x(frame.best_ask) - x(frame.best_bid), plotH);
   }
 
@@ -191,12 +183,12 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
     ctx.fill();
   };
 
-  drawSide(asks, ASK_COLOR);
-  drawSide(bids, BID_COLOR);
+  drawSide(asks, p.ask);
+  drawSide(bids, p.bid);
 
   // Mid line.
   if (frame.mid !== null) {
-    ctx.strokeStyle = '#16190f';
+    ctx.strokeStyle = p.ink;
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
@@ -209,12 +201,12 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
   ctx.font = FONT_SMALL;
   ctx.textBaseline = 'top';
   ctx.textAlign = 'right';
-  ctx.fillStyle = ASK_COLOR;
+  ctx.fillStyle = p.ask;
   ctx.fillText('ask →', plot.x1, plot.y0 + 1);
   ctx.textAlign = 'left';
-  ctx.fillStyle = BID_COLOR;
+  ctx.fillStyle = p.bid;
   ctx.fillText('← bid', plot.x0 + 1, plot.y0 + 1);
-  ctx.fillStyle = TEXT;
+  ctx.fillStyle = p.muted;
   ctx.textAlign = 'left';
 }
 
@@ -227,6 +219,7 @@ export function drawSlippage(
   const prepared = prep(canvas);
   if (!prepared) return;
   const { ctx, w, h } = prepared;
+  const p = chartPalette();
 
   const current: Frame | null = frames[uptoIndex] ?? null;
   if (!current || frames.length === 0) {
@@ -274,7 +267,7 @@ export function drawSlippage(
   const colW = plotW / SLIP_SIZES.length;
   SLIP_SIZES.forEach((size, i) => {
     const lx = plot.x0 + i * colW;
-    const color = SLIP_COLORS[size] ?? '#333a2e';
+    const color = p.slip[size] ?? p.text;
     const sides = [
       { side: 'buy' as const, ly: 7 },
       { side: 'sell' as const, ly: 18 },
@@ -288,7 +281,7 @@ export function drawSlippage(
       ctx.lineTo(lx + 16, ly);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = TEXT;
+      ctx.fillStyle = p.muted;
       ctx.textAlign = 'left';
       ctx.fillText(`$${size}`, lx + 20, ly + 0.5);
     }
@@ -304,19 +297,19 @@ export function drawSlippage(
     maxCents,
   ]) {
     const gy = y(cents);
-    ctx.strokeStyle = GRID;
+    ctx.strokeStyle = p.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(plot.x0, gy);
     ctx.lineTo(plot.x1, gy);
     ctx.stroke();
-    ctx.fillStyle = TEXT;
+    ctx.fillStyle = p.muted;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.fillText(`${cents.toFixed(1)}c`, plot.x0 - 5, gy);
   }
   if (minCents < 0) {
-    ctx.strokeStyle = TEXT;
+    ctx.strokeStyle = p.muted;
     ctx.beginPath();
     ctx.moveTo(plot.x0, y(0));
     ctx.lineTo(plot.x1, y(0));
@@ -326,12 +319,12 @@ export function drawSlippage(
   ctx.textBaseline = 'top';
   for (const tick of [tMin, 0, tMax]) {
     if (tick < tMin || tick > tMax) continue;
-    ctx.strokeStyle = GRID;
+    ctx.strokeStyle = p.grid;
     ctx.beginPath();
     ctx.moveTo(x(tick), plot.y0);
     ctx.lineTo(x(tick), plot.y1);
     ctx.stroke();
-    ctx.fillStyle = TEXT;
+    ctx.fillStyle = p.muted;
     ctx.fillText(tick === 0 ? 'KO' : `${tick}`, x(tick), plot.y1 + 5);
   }
 
@@ -343,7 +336,7 @@ export function drawSlippage(
   ctx.clip();
 
   for (const size of SLIP_SIZES) {
-    const color = SLIP_COLORS[size] ?? '#333a2e';
+    const color = p.slip[size] ?? p.text;
     for (const side of ['buy', 'sell'] as const) {
       ctx.strokeStyle = color;
       ctx.fillStyle = color;
@@ -431,15 +424,16 @@ function drawCutoffStrip(
   stripH: number,
   label: string,
 ): void {
-  ctx.fillStyle = '#ffffff';
+  const p = chartPalette();
+  ctx.fillStyle = p.surface;
   ctx.fillRect(plot.x0, plot.y0, plot.x1 - plot.x0, stripH);
-  ctx.fillStyle = '#c6c9bd';
+  ctx.fillStyle = p.lineStrong;
   for (let dy = plot.y0 + 4; dy < plot.y0 + stripH; dy += 7) {
     for (let dx = plot.x0 + 2; dx < plot.x1; dx += 8) {
       ctx.fillRect(dx, dy, 1.5, 1.5);
     }
   }
-  ctx.strokeStyle = '#656c5f';
+  ctx.strokeStyle = p.muted;
   ctx.lineWidth = 1;
   ctx.setLineDash([2, 3]);
   ctx.beginPath();
@@ -449,9 +443,9 @@ function drawCutoffStrip(
   ctx.setLineDash([]);
   ctx.font = FONT_SMALL;
   const textW = ctx.measureText(label).width;
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = p.surface;
   ctx.fillRect(plot.x1 - 6 - textW - 6, plot.y0 + 1, textW + 12, stripH - 2);
-  ctx.fillStyle = '#656c5f';
+  ctx.fillStyle = p.muted;
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, plot.x1 - 6, plot.y0 + stripH / 2);
@@ -470,6 +464,7 @@ function drawTimeSeries(
   const prepared = prep(canvas);
   if (!prepared) return;
   const { ctx, w, h } = prepared;
+  const p = chartPalette();
 
   if (frames.length === 0) {
     drawEmpty(ctx, w, h);
@@ -538,7 +533,7 @@ function drawTimeSeries(
       ctx.moveTo(lx, ly);
       ctx.lineTo(lx + 16, ly);
       ctx.stroke();
-      ctx.fillStyle = TEXT;
+      ctx.fillStyle = p.muted;
       ctx.textAlign = 'left';
       ctx.fillText(def.label, lx + 20, ly + 0.5);
     });
@@ -559,19 +554,19 @@ function drawTimeSeries(
   }
   for (const tick of yTicks) {
     const gy = yFor(tick);
-    ctx.strokeStyle = GRID;
+    ctx.strokeStyle = p.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(plot.x0, gy);
     ctx.lineTo(plot.x1, gy);
     ctx.stroke();
-    ctx.fillStyle = TEXT;
+    ctx.fillStyle = p.muted;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.fillText(formatY(tick), plot.x0 - 5, gy);
   }
   if (!logScale && lo < 0) {
-    ctx.strokeStyle = TEXT;
+    ctx.strokeStyle = p.muted;
     ctx.beginPath();
     ctx.moveTo(plot.x0, yFor(0));
     ctx.lineTo(plot.x1, yFor(0));
@@ -583,13 +578,13 @@ function drawTimeSeries(
   ctx.textBaseline = 'top';
   for (const tick of [tMin, 0, tMax]) {
     if (tick < tMin || tick > tMax) continue;
-    ctx.strokeStyle = GRID;
+    ctx.strokeStyle = p.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(x(tick), dataPlot.y0);
     ctx.lineTo(x(tick), dataPlot.y1);
     ctx.stroke();
-    ctx.fillStyle = TEXT;
+    ctx.fillStyle = p.muted;
     ctx.fillText(tick === 0 ? 'KO' : `${tick}`, x(tick), plot.y1 + 5);
   }
 
@@ -636,6 +631,7 @@ export function drawSpread(
   uptoIndex: number,
   capCents: number | null = null,
 ): void {
+  const p = chartPalette();
   let excluded = 0;
   const values = frames.map((f, i) => {
     const value = spreadCents(f);
@@ -652,7 +648,7 @@ export function drawSpread(
     canvas,
     frames,
     uptoIndex,
-    [{ values, color: '#8a6410', label: 'spread' }],
+    [{ values, color: p.spread, label: 'spread' }],
     false,
     (value) => `${value.toFixed(1)}c`,
     cutoffLabel,
@@ -666,6 +662,7 @@ export function drawLiquidity(
   uptoIndex: number,
   logScale: boolean,
 ): void {
+  const p = chartPalette();
   const liq = frames.map((f) => liquidityWithin5c(f));
   drawTimeSeries(
     canvas,
@@ -674,12 +671,12 @@ export function drawLiquidity(
     [
       {
         values: liq.map((entry) => (entry === null ? null : entry.bid)),
-        color: BID_COLOR,
+        color: p.bid,
         label: 'bid ≤5c',
       },
       {
         values: liq.map((entry) => (entry === null ? null : entry.ask)),
-        color: ASK_COLOR,
+        color: p.ask,
         label: 'ask ≤5c',
       },
     ],
