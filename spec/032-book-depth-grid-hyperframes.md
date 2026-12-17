@@ -47,8 +47,8 @@ Full rationale: `adr/012-book-depth-panel-grid.md` (Part 1); Part 2 ADR after sp
 | 3 | Grid layout + no container padding (orchestrator) | `src/App.vue` + `src/style.css`: 1-2-2 grid per venue, 5 panels/venue (10 canvases), `.app`/`.transport` side padding gone, collapse works per new keys, kickoff + halftime modes intact | `eb2f153` |
 | 4 | Export composite mirrors grid (subagent A) | `src/lib/export.ts`: rows `[depth] / [slip-buy, slip-sell] / [spread, liq]`; `exportSize` fits row aspects; `tsc --noEmit` clean | `eb2f153` |
 | 5 | Verify Part 1: build + browser drive-through (subagent B + orchestrator) | `npm run build` + `tsc --noEmit` pass; agent-browser: 10 canvases painted, no h-overflow, grid rows correct at desktop width, buy/sell panels differ, 0 console errors; export composite non-blank with new labels | `eb2f153` |
-| 6 | Part 2 spike: HyperFrames local render (orchestrator) | Minimal composition renders to a playable MP4 on this host via `npx hyperframes` (ffmpeg/Chromium provisioning documented); go/no-go recorded in spec + ADR | this commit |
-| 7 | Part 2: book-depth HyperFrames composition + export path (subagent A) | Composition under `web/book-depth/` renders the page composite deterministically from game JSON; documented render command produces MP4 >0 bytes offline (after one-time install) | TBD |
+| 6 | Part 2 spike: HyperFrames local render (orchestrator) | Minimal composition renders to a playable MP4 on this host via `npx hyperframes` (ffmpeg/Chromium provisioning documented); go/no-go recorded in spec + ADR | `aa1d22f` |
+| 7 | Part 2: book-depth HyperFrames composition + export path (subagent A) | Composition under `web/book-depth/` renders the page composite deterministically from game JSON; documented render command produces MP4 >0 bytes offline (after one-time install) | `0481877` |
 | 8 | Verify Part 2 + PR (orchestrator) | Rendered MP4 probed (duration/codec/size); human-verifiable stills/page; PR opened against `spec/031-halftime-liquidity-review`, not merged | TBD |
 
 Part 2 decisions (orchestrator, 2026-12-17; spike Task 6 GO):
@@ -85,6 +85,27 @@ Part 1 results (2026-12-17, orchestrator):
   Screenshots `/tmp/opencode/grid032.png`, `/tmp/opencode/grid032-ht.png`.
 - Orchestrator: `npm run build` + `npx tsc --noEmit` + `git diff --check`
   clean; `uv run ruff check .` + `uv run ty check` clean (no py changes).
+
+Part 2 results (2026-12-17, orchestrator + subagent A):
+
+- Subagent A: `hyperframes/index.html` (1080x816 template), `composition.js`
+  (faithful plain-JS port, GSAP seek-redraw, frozen light palette),
+  `build.mjs` (data.js + fonts/GSAP + duration-substituted index copy),
+  `render.mjs` (installer ffmpeg env + chmod fix), devDeps
+  `hyperframes@0.10.46`/`gsap`/`@ffmpeg-installer/*`, scripts
+  `hyperframes:build` / `video:hyperframes`; `generated/`+`renders/`
+  gitignored (root `*.html` ignore trap countered with anchored `!/index.html`).
+- Orchestrator verify: `npm run build` + `npx tsc --noEmit` clean;
+  ffprobe both renders — kickoff h264 1080x816@10fps, 241 frames,
+  24.100000s, 1,052,081 B; halftime h264, 201 frames, 20.100000s,
+  1,669,630 B. Stills `/tmp/opencode/hf032-kickoff-mid.png` (KO+00:00,
+  readouts match page) and `/tmp/opencode/hf032-ht-mid.png` (KO+50:00,
+  Half-time window, HT band) visually checked.
+- Polish (orchestrator, in `0481877`): narrow-plot labels in `draw.ts` +
+  composition port — slip legend 11px when canvas <270px (`$1000` no
+  longer clips), wide-span x ticks short-form (`+25`/`+50`...) when plot
+  <260px. Last HT tick (`+100`) still kisses the right edge; inherited
+  centre-on-tick behaviour, accepted.
 
 ## Touched files (verified against working tree)
 
