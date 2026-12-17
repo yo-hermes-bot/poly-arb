@@ -42,7 +42,12 @@ of kept/dropped games before any downstream use of the filtered set.
 | 1 | Per-token bucket timeline from `data/book/venue=polymarket` (subagent) | `book_assets.csv` (132 rows) + `book_buckets.csv`; bucket==5-min floor validation reported | `aa6ddba` |
 | 2 | Gamma `gameStartTime` per token (subagent) | `gamma_tokens.csv` 132 rows, raw JSON cached, found/missing + fallback counts, toml-kickoff cross-check | `aa6ddba` |
 | 3 | Join, apply D2+D3, write report + script | Per-token + per-game CSVs; checkpoint tables presented to human; STOP | `aa6ddba` |
-| 4 | Post-checkpoint downstream use of kept games | Blocked on human review of Task 3 | — |
+| 4 | Post-checkpoint downstream use of kept games | = Part 2 visualization (human selected 5 kept games, 2026-12-17) | — |
+| 5 | HL coin mapping + [KO-10m,KO+10m] coverage gate for 5 kept games (subagent) | Per-game 12-asset (6 PM + 6 HL) mapping from toml pairs metadata; coverage pass/fail per asset | — |
+| 6 | Frame extraction to JSON (subagent) | `script/book_audit/frames.py`; 241 frames/game/asset (5s step), buy+sell slippage $10/$100/$500/$1000, insufficient-depth flagged | — |
+| 7 | Vue depth-animation app (subagent) | `web/book-depth/` Vite+Vue3+TS; synced PM\|HL panels, scrubber+play, build passes | — |
+| 8 | Verify: build + agent-browser drive-through + spot-check frames (orchestrator) | Screenshots at KO-1m/KO/KO+5m, 0 console errors, 3-frame parquet spot-checks match | — |
+| 9 | Part 2 checkpoint: human reviews animation before any liquidity conclusion | STOP after PR update | — |
 
 ## Touched files (verified against working tree)
 
@@ -56,6 +61,12 @@ of kept/dropped games before any downstream use of the filtered set.
 | `data/book/venue=polymarket/**/*.parquet` | yes | read-only, never modified |
 | `script/arb_exec/*.toml` | yes | read-only cross-check of slug/kickoff |
 | `script/arb_config/gamma.py` | yes | reference only (`_kickoff`, `gameStartTime` parsing); not modified |
+| `adr/003-book-depth-animation.md` | new | Part 2 decisions D7-D12 |
+| `script/book_audit/frames.py` | new | frame extraction (Part 2 Task 6) |
+| `web/book-depth/package.json` (+vite/vue/ts configs) | new | Vue app scaffold |
+| `web/book-depth/src/**` | new | synced depth/slippage/delta panels |
+| `web/book-depth/public/data/<slug>.json` x5 | new | generated frames (`.gitignore` exception needed: root `*.json`) |
+| `data/book/venue=hyperliquid/**/*.parquet` | yes | read-only |
 
 ## Key constants
 
@@ -78,6 +89,29 @@ of kept/dropped games before any downstream use of the filtered set.
 - Dropped: 17 games (see `analytics/book-pregame-audit-games.csv`).
 - Anomalies: none (0 toml kickoff mismatches, 0 token-in-clobTokenIds mismatches).
 - STOPPED at checkpoint pending human review (Task 4 blocked).
+
+## Part 2 — Depth animation (added 2026-12-17, human go)
+
+Claim under test: "liquidity dries up once the match starts."
+
+Locked decisions:
+
+| # | Decision | Value |
+|---|---|---|
+| D7 | Venues compared | Polymarket vs Hyperliquid outcome, same game+slot, one synced scrubber |
+| D8 | Games | 5 kept games from checkpoint above |
+| D9 | Slippage | Buy $X walking asks AND sell $X walking bids, X in {10,100,500,1000} USDC; insufficient depth flagged with max fillable, never extrapolated |
+| D10 | Frames | 5s step, t in [-600s, +600s] rel. KO (241 frames); frame book = last row at/before frame time, never interpolated |
+| D11 | Stack | Vue 3 + Vite + TS + Canvas in `web/book-depth/` (Framer Motion is React-only; Vue Transition + single rAF clock); served as static build |
+| D12 | Verify | `npm run build` + agent-browser drive-through (selectors, play, scrub KO-1m/KO/KO+5m, screenshots, 0 console errors) |
+
+Depth-change ref = KO frame (t=0). Depth ±5c = sum of level sizes within 5c of frame mid.
+`logs/polymarket_exec/` checked: Sept exec-error logs, no depth data — out of scope.
+
+JSON contract per game (`web/book-depth/public/data/<slug>.json`):
+`{slug,title,ko_utc,ko_ms,frame_step_s:5,t_min_s:-600,t_max_s:600,outcomes:[home_win,draw,away_win],venues:{polymarket:{assets:{<outcome>:{asset_id,label,frames:[Frame]}}},hyperliquid:{...}}}`
+
+Frame: `{t,ts_ms,mid,best_bid,best_ask,depth5_bid,depth5_ask,bids:[[p,s]..],asks:[[p,s]..],slip:{buy:{"10":{avg,slip,filled,ok}..},sell:{...}}}` — numbers or null; empty book = empty levels, `ok:false`, `filled:0`.
 
 ## Verification commands (offline-equivalent after Gamma cache)
 
