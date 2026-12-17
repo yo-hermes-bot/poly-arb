@@ -49,7 +49,7 @@ brief in the session).
 | surface | `#ffffff` |
 | ink | `#16190f` |
 | text | `#333a2e` |
-| muted | `#6d7466` |
+| muted | `#656c5f` |
 | line | `#dadcd2` |
 | bid | `#0b7a4b` |
 | ask | `#c43d2b` |

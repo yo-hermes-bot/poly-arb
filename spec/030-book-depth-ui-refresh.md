@@ -39,11 +39,22 @@ Full rationale in `adr/008-book-depth-ui-system.md`.
 
 | # | Task | Reviewer criterion | Commit |
 |---|---|---|---|
-| 1 | Design tokens + global CSS (orchestrator) | `src/style.css` defines the token block from ADR 008; page renders on paper background with no dark-theme leftovers | — |
-| 2 | Restructure `App.vue` markup (orchestrator) | Top bar, scoreboard hero, sticky transport, two venue sheets, summary; every existing control/readout still present; `npm run build` passes | — |
-| 3 | Bundle fonts (orchestrator) | `@fontsource-variable/archivo` + `@fontsource/ibm-plex-mono` in `package.json`, imported from `main.ts`; build emits woff2 assets | — |
-| 4 | Re-theme canvas renderers (subagent A) | `src/lib/draw.ts` + `src/lib/export.ts` use ADR 008 chart palette; no behaviour edits; build passes | — |
-| 5 | Verify build + browser drive-through (subagent B + orchestrator) | `npm run build` passes; agent-browser screenshots at KO−1m/KO/KO+5m, 0 console errors, 8 canvases painted, readout spot-check vs JSON | — |
+| 1 | Design tokens + global CSS (orchestrator) | `src/style.css` defines the token block from ADR 008; page renders on paper background with no dark-theme leftovers | `1a5f31a` |
+| 2 | Restructure `App.vue` markup (orchestrator) | Top bar, scoreboard hero, sticky transport, two venue sheets, summary; every existing control/readout still present; `npm run build` passes | `1a5f31a` |
+| 3 | Bundle fonts (orchestrator) | `@fontsource-variable/archivo` + `@fontsource/ibm-plex-mono` in `package.json`, imported from `main.ts`; build emits woff2 assets | `1a5f31a` |
+| 4 | Re-theme canvas renderers (subagent A) | `src/lib/draw.ts` + `src/lib/export.ts` use ADR 008 chart palette; no behaviour edits; build passes | `6fe99be` |
+| 5 | Verify build + browser drive-through (subagent B + orchestrator) | `npm run build` passes; agent-browser screenshots at KO−1m/KO/KO+5m, 0 console errors, 8 canvases painted, readout spot-check vs JSON | this commit |
+
+Verification results (2026-12-17):
+
+- `npm run build` pass; `npx tsc --noEmit` pass; `git diff --check` clean.
+- agent-browser on the dev server: Archivo Variable + IBM Plex Mono loaded,
+  8/8 canvases painted, no horizontal overflow, sticky transport pins at
+  top=0, zero runtime errors while switching outcome, scrubbing to KO,
+  playing at 100×, toggling log10, collapsing all panels and switching game
+  (PSG–Roma loaded, readouts refreshed, export button enabled).
+- Contrast audit: all text pairs ≥ 4.8:1 after darkening `--muted`
+  `#6d7466` → `#656c5f` (was 4.3:1 on paper).
 
 ## Touched files (verified against working tree)
 
@@ -67,7 +78,7 @@ Full rationale in `adr/008-book-depth-ui-system.md`.
 | `--paper` | `#f1f2ed` | page background |
 | `--surface` | `#ffffff` | sheets, panels |
 | `--ink` | `#16190f` | text, active controls |
-| `--muted` | `#6d7466` | secondary text |
+| `--muted` | `#656c5f` | secondary text |
 | `--line` | `#dadcd2` | hairlines |
 | `--bid` | `#0b7a4b` | bid / buy series |
 | `--ask` | `#c43d2b` | ask / sell series |
