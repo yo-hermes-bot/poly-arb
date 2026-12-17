@@ -430,6 +430,39 @@ interface SeriesDef {
   label: string;
 }
 
+function drawCutoffStrip(
+  ctx: CanvasRenderingContext2D,
+  plot: Plot,
+  stripH: number,
+  label: string,
+): void {
+  ctx.fillStyle = '#0b1220';
+  ctx.fillRect(plot.x0, plot.y0, plot.x1 - plot.x0, stripH);
+  ctx.fillStyle = '#64748b';
+  for (let dy = plot.y0 + 4; dy < plot.y0 + stripH; dy += 7) {
+    for (let dx = plot.x0 + 2; dx < plot.x1; dx += 8) {
+      ctx.fillRect(dx, dy, 1.5, 1.5);
+    }
+  }
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([2, 3]);
+  ctx.beginPath();
+  ctx.moveTo(plot.x0, plot.y0 + stripH);
+  ctx.lineTo(plot.x1, plot.y0 + stripH);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font = FONT_SMALL;
+  const textW = ctx.measureText(label).width;
+  ctx.fillStyle = '#0b1220';
+  ctx.fillRect(plot.x1 - 6 - textW - 6, plot.y0 + 1, textW + 12, stripH - 2);
+  ctx.fillStyle = '#94a3b8';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, plot.x1 - 6, plot.y0 + stripH / 2);
+  ctx.textAlign = 'left';
+}
+
 function drawTimeSeries(
   canvas: HTMLCanvasElement,
   frames: Frame[],
@@ -437,6 +470,7 @@ function drawTimeSeries(
   seriesDefs: SeriesDef[],
   logScale: boolean,
   formatY: (value: number) => string,
+  cutoffLabel: string | null = null,
 ): void {
   const prepared = prep(canvas);
   if (!prepared) return;
@@ -453,9 +487,13 @@ function drawTimeSeries(
     x1: w - 10,
     y1: h - 24,
   };
+  const stripH = cutoffLabel !== null ? 16 : 0;
+  const stripGap = cutoffLabel !== null ? 4 : 0;
   const plotW = plot.x1 - plot.x0;
-  const plotH = plot.y1 - plot.y0;
-  if (plotW <= 0 || plotH <= 0) return;
+  const dataY0 = plot.y0 + stripH + stripGap;
+  const dataPlotH = plot.y1 - dataY0;
+  if (plotW <= 0 || dataPlotH <= 0) return;
+  const dataPlot: Plot = { x0: plot.x0, y0: dataY0, x1: plot.x1, y1: plot.y1 };
 
   let minVal = Number.POSITIVE_INFINITY;
   let maxVal = Number.NEGATIVE_INFINITY;
@@ -467,6 +505,9 @@ function drawTimeSeries(
     }
   }
   if (!Number.isFinite(maxVal)) {
+    if (cutoffLabel !== null) {
+      drawCutoffStrip(ctx, plot, stripH, cutoffLabel);
+    }
     drawEmpty(ctx, w, h);
     return;
   }
@@ -480,9 +521,9 @@ function drawTimeSeries(
     if (logScale) {
       const denom = Math.log10(hi + 1);
       const frac = denom > 0 ? Math.log10(Math.max(0, value) + 1) / denom : 0;
-      return plot.y1 - frac * plotH;
+      return plot.y1 - frac * dataPlotH;
     }
-    return plot.y1 - ((value - lo) / (hi - lo || 1)) * plotH;
+    return plot.y1 - ((value - lo) / (hi - lo || 1)) * dataPlotH;
   };
 
   // Legend for multi-series panels.
@@ -546,8 +587,8 @@ function drawTimeSeries(
     ctx.strokeStyle = GRID;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(x(tick), plot.y0);
-    ctx.lineTo(x(tick), plot.y1);
+    ctx.moveTo(x(tick), dataPlot.y0);
+    ctx.lineTo(x(tick), dataPlot.y1);
     ctx.stroke();
     ctx.fillStyle = TEXT;
     ctx.fillText(tick === 0 ? 'KO' : `${tick}`, x(tick), plot.y1 + 5);
@@ -558,7 +599,7 @@ function drawTimeSeries(
 
   ctx.save();
   ctx.beginPath();
-  ctx.rect(plot.x0, plot.y0, plotW, plotH);
+  ctx.rect(dataPlot.x0, dataPlot.y0, plotW, dataPlotH);
   ctx.clip();
 
   for (const def of seriesDefs) {
@@ -589,8 +630,8 @@ function drawTimeSeries(
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
-    ctx.moveTo(x(cursorFrame.t), plot.y0);
-    ctx.lineTo(x(cursorFrame.t), plot.y1);
+    ctx.moveTo(x(cursorFrame.t), dataPlot.y0);
+    ctx.lineTo(x(cursorFrame.t), dataPlot.y1);
     ctx.stroke();
     ctx.setLineDash([]);
     for (const def of seriesDefs) {
@@ -604,20 +645,31 @@ function drawTimeSeries(
   }
   ctx.restore();
   ctx.setLineDash([]);
+  if (cutoffLabel !== null) {
+    drawCutoffStrip(ctx, plot, stripH, cutoffLabel);
+  }
   ctx.textAlign = 'left';
 }
 
-/** Spread (cents) over the full −600…+600s window, optionally capped at capCents. */
+/** Spread (cents) over the full −600…+600s window; values above capCents excluded (null), not clamped. */
 export function drawSpread(
   canvas: HTMLCanvasElement,
   frames: Frame[],
   uptoIndex: number,
   capCents: number | null = null,
 ): void {
+  let excluded = 0;
   const values = frames.map((f) => {
     const value = spreadCents(f);
-    return value === null || capCents === null ? value : Math.min(value, capCents);
+    if (value === null || capCents === null) return value;
+    if (value > capCents) {
+      excluded += 1;
+      return null;
+    }
+    return value;
   });
+  const cutoffLabel =
+    capCents !== null && excluded > 0 ? `>${capCents}c excluded` : null;
   drawTimeSeries(
     canvas,
     frames,
@@ -625,6 +677,7 @@ export function drawSpread(
     [{ values, color: '#fbbf24', label: 'spread' }],
     false,
     (value) => `${value.toFixed(1)}c`,
+    cutoffLabel,
   );
 }
 

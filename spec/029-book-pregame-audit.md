@@ -247,9 +247,11 @@ Part 5 results (2026-12-17, orchestrator integration):
 - Follow-up (2026-12-17): 1-line calc subtitle under each chart title (spread =
   held-book snapshot ×100¢, not a 5s average; slippage/depth/liquidity definitions)
   plus a global frame note: 5s frame = last book at/before t (hold-last).
-- Follow-up (2026-12-17): spread-chart 10c cap toggle (default off; clamps plotted
-  values + y-domain at 10c, readout unchanged — single-frame spikes e.g.
-  `ucl-spo-mnu` HL home 47.2c @+540s, away 44.0c @+40s).
+- Follow-up (2026-12-17): spread-chart `Hide spread >10c` toggle (default off;
+  >10c values excluded as gaps — not clamped — y rescales to new max ≤10c, dotted
+  `>10c excluded` strip marks the cut-off region when values were excluded,
+  subtitle switches live; readout unchanged. E.g. `ucl-spo-mnu` HL home spike
+  47.2c @+540s removed, axis max 47.3c→6.1c).
 
 ## Verification commands (offline-equivalent after Gamma cache)
 
