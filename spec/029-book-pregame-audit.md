@@ -306,6 +306,10 @@ Part 6 results (2026-12-17, orchestrator integration):
   `/tmp/opencode/book029-part6-export-frame.png`: 4 panels/venue
   (Depth map/Slippage/Spread/Liquidity), no Depth change label, ×1.5 text.
 - `ruff format .` + `ruff check .` + `ty check` + `git diff --check` clean.
+- Follow-up (2026-12-17): `100×` playback speed added (`SPEEDS` in `src/App.vue`
+  50→100 max; tick loop already advances 2 frames/tick at 100×, no logic change).
+  Verified: build OK; agent-browser — selector lists 100×, 2.1s play at 100×
+  advanced KO→KO+03:30 (210 game-s).
 
 ## Verification commands (offline-equivalent after Gamma cache)
 
