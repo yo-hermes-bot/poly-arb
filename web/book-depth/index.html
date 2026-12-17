@@ -7,7 +7,12 @@
     <title>Book depth · poly-arb</title>
     <script>
       (() => {
-        const stored = localStorage.getItem('book-depth-theme');
+        let stored = null;
+        try {
+          stored = localStorage.getItem('book-depth-theme');
+        } catch {
+          stored = null;
+        }
         const dark = stored
           ? stored === 'dark'
           : window.matchMedia('(prefers-color-scheme: dark)').matches;

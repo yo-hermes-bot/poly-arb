@@ -43,9 +43,11 @@ doesn't match how the frontend looks").
 | ink | `#16190f` | `#f0f1e8` |
 | text | `#333a2e` | `#d4d7c9` |
 | muted | `#656c5f` | `#9aa18c` |
-| line | `#dadcd2` | `#2b3024` |
-| line strong | `#c6c9bd` | `#3e4534` |
+| line | `#dadcd2` | `#30362a` |
+| line strong | `#c6c9bd` | `#454c3b` |
 | grid | `#e3e5dc` | `#272c21` |
+| shade (canvas) | `rgba(22,25,15,.06)` | `rgba(240,241,232,.08)` |
+| ink hover | `#2a2f22` | `#dcded2` |
 | bid | `#0b7a4b` | `#46c98d` |
 | ask | `#c43d2b` | `#ef7b66` |
 | spread | `#8a6410` | `#d9a83f` |

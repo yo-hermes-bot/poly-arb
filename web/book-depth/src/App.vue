@@ -501,10 +501,15 @@ watch(playing, (isPlaying: boolean) => {
 
 watch(theme, (value: Theme) => {
   document.documentElement.dataset.theme = value;
-  localStorage.setItem(THEME_KEY, value);
-  document
-    .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', value === 'dark' ? '#12150e' : '#f1f2ed');
+  try {
+    localStorage.setItem(THEME_KEY, value);
+  } catch {
+    // Storage may be unavailable (private mode); the theme still applies here.
+  }
+  const paper = getComputedStyle(document.documentElement)
+    .getPropertyValue('--paper')
+    .trim();
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', paper);
   void nextTick(drawAll);
 });
 
