@@ -23,6 +23,12 @@ const GAMES: GameOption[] = [
   { slug: 'unl-pol-swe-2026-11-17', title: 'Poland vs Sweden' },
   { slug: 'sea-ata-int-2026-11-22', title: 'Atalanta vs Inter' },
   { slug: 'lal-get-mad-2026-11-22', title: 'Getafe vs Atl. Madrid' },
+  { slug: 'unl-geo-hun-2026-11-14', title: 'Georgia vs Hungary' },
+  { slug: 'ucl-slp-vil-2026-11-25', title: 'Slavia Praha vs Villarreal' },
+  { slug: 'ucl-spo-mnu-2026-11-25', title: 'Sporting CP vs Man Utd' },
+  { slug: 'ucl-psg-rom-2026-11-25', title: 'PSG vs Roma' },
+  { slug: 'uel-cel1-bou-2026-11-26', title: 'Celta de Vigo vs Bournemouth' },
+  { slug: 'uel-oly-mil1-2026-11-26', title: 'Olympiakós vs AC Milan' },
 ];
 
 const OUTCOMES: Array<{ key: Outcome; label: string; short: string }> = [
@@ -36,7 +42,7 @@ const VENUES: Array<{ key: VenueKey; short: string; label: string }> = [
   { key: 'hyperliquid', short: 'HL', label: 'Hyperliquid' },
 ];
 
-const SPEEDS = [0.5, 1, 2, 4, 10];
+const SPEEDS = [0.5, 1, 2, 4, 10, 20, 50];
 
 const slug = ref<string>(GAMES[0].slug);
 const outcome = ref<Outcome>('home_win');
