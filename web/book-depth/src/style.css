@@ -10,8 +10,7 @@
   --line-strong: #c6c9bd;
   --bid: #0b7a4b;
   --ask: #c43d2b;
-  --spread: #a87b14;
-  --chart-bg: #fbfcf8;
+  --spread: #8a6410;
   --radius: 10px;
   --radius-sm: 6px;
   --font-sans:
@@ -199,6 +198,10 @@ select:hover {
   align-items: end;
   gap: 24px;
   padding: 34px 0 26px;
+}
+
+.hero-main {
+  min-width: 0;
 }
 
 .match-title {
@@ -660,7 +663,7 @@ canvas.chart {
   display: block;
   width: 100%;
   height: 170px;
-  background: var(--chart-bg);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
 }

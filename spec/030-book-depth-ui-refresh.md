@@ -54,8 +54,12 @@ Verification results (2026-12-17):
   top=0, zero runtime errors while switching outcome, scrubbing to KO,
   playing at 100×, toggling log10, collapsing all panels and switching game
   (PSG–Roma loaded, readouts refreshed, export button enabled).
-- Contrast audit: all text pairs ≥ 4.8:1 after darkening `--muted`
-  `#6d7466` → `#656c5f` (was 4.3:1 on paper).
+- Contrast audit: all text pairs meet WCAG AA (lowest 4.77:1) after
+  darkening `--muted` `#6d7466` → `#656c5f` (was 4.3:1 on paper) and
+  `--spread` `#a87b14` → `#8a6410` (delta text was 3.8:1 on white).
+- Independent audit subagent: behaviour diff clean, no dark hexes, no dead
+  CSS, palette consistent; its three findings (delta contrast, canvas/export
+  ground mismatch, undocumented tokens) are fixed above.
 
 ## Touched files (verified against working tree)
 
@@ -83,8 +87,8 @@ Verification results (2026-12-17):
 | `--line` | `#dadcd2` | hairlines |
 | `--bid` | `#0b7a4b` | bid / buy series |
 | `--ask` | `#c43d2b` | ask / sell series |
-| `--spread` | `#a87b14` | spread series |
-| slip $10/$100/$500/$1000 | `#3b6fd4` `#0b7a4b` `#a87b14` `#b03a8c` | slippage series |
+| `--spread` | `#8a6410` | spread series + delta text |
+| slip $10/$100/$500/$1000 | `#3b6fd4` `#0b7a4b` `#8a6410` `#b03a8c` | slippage series |
 
 ## Verification (offline unless noted)
 

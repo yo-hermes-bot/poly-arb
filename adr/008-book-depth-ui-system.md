@@ -51,10 +51,16 @@ brief in the session).
 | text | `#333a2e` |
 | muted | `#656c5f` |
 | line | `#dadcd2` |
+| line strong | `#c6c9bd` |
+| grid (canvas) | `#e3e5dc` |
+| ink hover | `#2a2f22` |
 | bid | `#0b7a4b` |
 | ask | `#c43d2b` |
-| spread | `#a87b14` |
-| slip 10/100/500/1000 | `#3b6fd4` `#0b7a4b` `#a87b14` `#b03a8c` |
+| spread | `#8a6410` |
+| slip 10/100/500/1000 | `#3b6fd4` `#0b7a4b` `#8a6410` `#b03a8c` |
+
+Charts sit on the white surface (`--surface`) on both the page and the
+exported composite, so the video ground matches the page ground.
 
 ## Consequences
 

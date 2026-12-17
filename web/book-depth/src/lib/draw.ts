@@ -5,7 +5,7 @@ export const SLIP_SIZES = ['10', '100', '500', '1000'] as const;
 export const SLIP_COLORS: Record<string, string> = {
   '10': '#3b6fd4',
   '100': '#0b7a4b',
-  '500': '#a87b14',
+  '500': '#8a6410',
   '1000': '#b03a8c',
 };
 
@@ -652,7 +652,7 @@ export function drawSpread(
     canvas,
     frames,
     uptoIndex,
-    [{ values, color: '#a87b14', label: 'spread' }],
+    [{ values, color: '#8a6410', label: 'spread' }],
     false,
     (value) => `${value.toFixed(1)}c`,
     cutoffLabel,

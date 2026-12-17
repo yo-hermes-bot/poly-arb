@@ -555,7 +555,7 @@ onUnmounted(() => {
 
       <div class="topbar-actions">
         <button id="export-video" class="btn btn-primary" type="button" :disabled="!game || exporting" @click="exportVideo">{{ exporting ? `Exporting… ${exportPct}%` : 'Export video' }}</button>
-        <button v-if="exporting" id="export-cancel" class="btn" type="button" @click="cancelExport">Cancel</button>
+        <button v-if="exporting" id="export-cancel" class="btn" type="button" @click="cancelExport">Cancel export</button>
       </div>
     </header>
 
