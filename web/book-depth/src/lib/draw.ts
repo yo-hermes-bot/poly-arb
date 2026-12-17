@@ -3,18 +3,18 @@ import type { Frame, SlipEntry } from './types';
 export const SLIP_SIZES = ['10', '100', '500', '1000'] as const;
 
 export const SLIP_COLORS: Record<string, string> = {
-  '10': '#60a5fa',
-  '100': '#34d399',
-  '500': '#fbbf24',
-  '1000': '#f472b6',
+  '10': '#3b6fd4',
+  '100': '#0b7a4b',
+  '500': '#a87b14',
+  '1000': '#b03a8c',
 };
 
-const GRID = '#1e293b';
-const TEXT = '#94a3b8';
-const BID_COLOR = '#34d399';
-const ASK_COLOR = '#f87171';
-const FONT = '13px system-ui, sans-serif';
-const FONT_SMALL = '12px system-ui, sans-serif';
+const GRID = '#e3e5dc';
+const TEXT = '#656c5f';
+const BID_COLOR = '#0b7a4b';
+const ASK_COLOR = '#c43d2b';
+const FONT = '13px "IBM Plex Mono", ui-monospace, monospace';
+const FONT_SMALL = '12px "IBM Plex Mono", ui-monospace, monospace';
 
 interface CtxSize {
   ctx: CanvasRenderingContext2D;
@@ -152,7 +152,7 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
 
   // Spread shading between best bid and best ask.
   if (frame.best_bid !== null && frame.best_ask !== null && frame.best_ask >= frame.best_bid) {
-    ctx.fillStyle = 'rgba(226, 232, 240, 0.05)';
+    ctx.fillStyle = 'rgba(22, 25, 15, 0.06)';
     ctx.fillRect(x(frame.best_bid), plot.y0, x(frame.best_ask) - x(frame.best_bid), plotH);
   }
 
@@ -196,7 +196,7 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
 
   // Mid line.
   if (frame.mid !== null) {
-    ctx.strokeStyle = '#e2e8f0';
+    ctx.strokeStyle = '#16190f';
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
@@ -274,7 +274,7 @@ export function drawSlippage(
   const colW = plotW / SLIP_SIZES.length;
   SLIP_SIZES.forEach((size, i) => {
     const lx = plot.x0 + i * colW;
-    const color = SLIP_COLORS[size] ?? '#e2e8f0';
+    const color = SLIP_COLORS[size] ?? '#333a2e';
     const sides = [
       { side: 'buy' as const, ly: 7 },
       { side: 'sell' as const, ly: 18 },
@@ -343,7 +343,7 @@ export function drawSlippage(
   ctx.clip();
 
   for (const size of SLIP_SIZES) {
-    const color = SLIP_COLORS[size] ?? '#e2e8f0';
+    const color = SLIP_COLORS[size] ?? '#333a2e';
     for (const side of ['buy', 'sell'] as const) {
       ctx.strokeStyle = color;
       ctx.fillStyle = color;
@@ -431,15 +431,15 @@ function drawCutoffStrip(
   stripH: number,
   label: string,
 ): void {
-  ctx.fillStyle = '#0b1220';
+  ctx.fillStyle = '#ffffff';
   ctx.fillRect(plot.x0, plot.y0, plot.x1 - plot.x0, stripH);
-  ctx.fillStyle = '#64748b';
+  ctx.fillStyle = '#c6c9bd';
   for (let dy = plot.y0 + 4; dy < plot.y0 + stripH; dy += 7) {
     for (let dx = plot.x0 + 2; dx < plot.x1; dx += 8) {
       ctx.fillRect(dx, dy, 1.5, 1.5);
     }
   }
-  ctx.strokeStyle = '#94a3b8';
+  ctx.strokeStyle = '#656c5f';
   ctx.lineWidth = 1;
   ctx.setLineDash([2, 3]);
   ctx.beginPath();
@@ -449,9 +449,9 @@ function drawCutoffStrip(
   ctx.setLineDash([]);
   ctx.font = FONT_SMALL;
   const textW = ctx.measureText(label).width;
-  ctx.fillStyle = '#0b1220';
+  ctx.fillStyle = '#ffffff';
   ctx.fillRect(plot.x1 - 6 - textW - 6, plot.y0 + 1, textW + 12, stripH - 2);
-  ctx.fillStyle = '#94a3b8';
+  ctx.fillStyle = '#656c5f';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, plot.x1 - 6, plot.y0 + stripH / 2);
@@ -652,7 +652,7 @@ export function drawSpread(
     canvas,
     frames,
     uptoIndex,
-    [{ values, color: '#fbbf24', label: 'spread' }],
+    [{ values, color: '#a87b14', label: 'spread' }],
     false,
     (value) => `${value.toFixed(1)}c`,
     cutoffLabel,

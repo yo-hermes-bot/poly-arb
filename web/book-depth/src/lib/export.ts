@@ -32,7 +32,7 @@ const PANEL_GAP = 8;
 const PANEL_LABEL_BAND = 28;
 const PANEL_BOTTOM_PAD = 6;
 const TITLE_MAX_WIDTH = 705;
-const FONT_FAMILY = 'system-ui, sans-serif';
+const FONT_FAMILY = '"Archivo Variable", system-ui, sans-serif';
 
 const PANELS: ReadonlyArray<{ key: string; label: string }> = [
   { key: 'depth', label: 'Depth map' },
@@ -79,25 +79,25 @@ export function drawComposite(
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = '#f1f2ed';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.textBaseline = 'top';
 
   // Header strip.
   ctx.textAlign = 'left';
   ctx.font = `bold 30px ${FONT_FAMILY}`;
-  ctx.fillStyle = '#f1f5f9';
+  ctx.fillStyle = '#16190f';
   ctx.fillText(truncateToWidth(ctx, meta.title, TITLE_MAX_WIDTH), MARGIN, MARGIN);
   ctx.font = `18px ${FONT_FAMILY}`;
-  ctx.fillStyle = '#94a3b8';
+  ctx.fillStyle = '#656c5f';
   ctx.fillText(meta.subtitle, MARGIN, MARGIN + 39);
 
   ctx.textAlign = 'right';
   ctx.font = `bold 27px ${FONT_FAMILY}`;
-  ctx.fillStyle = '#e2e8f0';
+  ctx.fillStyle = '#16190f';
   ctx.fillText(meta.clock, canvas.width - MARGIN, MARGIN);
   ctx.font = `18px ${FONT_FAMILY}`;
-  ctx.fillStyle = '#94a3b8';
+  ctx.fillStyle = '#656c5f';
   ctx.fillText(meta.wallClock, canvas.width - MARGIN, MARGIN + 36);
   ctx.textAlign = 'left';
 
@@ -106,12 +106,12 @@ export function drawComposite(
   meta.venues.forEach((venue: VenueMeta, venueIndex: number): void => {
     const x = MARGIN + venueIndex * (COLUMN_WIDTH + COLUMN_GAP);
     ctx.font = `bold 20px ${FONT_FAMILY}`;
-    ctx.fillStyle = '#f1f5f9';
+    ctx.fillStyle = '#16190f';
     ctx.fillText(`${venue.short} — ${venue.label} · ${meta.outcomeLabel}`, x, venueTop);
     ctx.font = `17px ${FONT_FAMILY}`;
-    ctx.fillStyle = '#cbd5e1';
+    ctx.fillStyle = '#333a2e';
     ctx.fillText(venue.lines[0], x, venueTop + 27);
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = '#656c5f';
     ctx.fillText(venue.lines[1], x, venueTop + 51);
   });
 
@@ -125,14 +125,14 @@ export function drawComposite(
     PANELS.forEach((panel: { key: string; label: string }, panelIndex: number): void => {
       const y = panelsTop + panelIndex * (panelHeight + PANEL_GAP);
 
-      ctx.fillStyle = '#0b1220';
+      ctx.fillStyle = '#ffffff';
       ctx.fillRect(x, y, COLUMN_WIDTH, panelHeight);
-      ctx.strokeStyle = '#1e293b';
+      ctx.strokeStyle = '#dadcd2';
       ctx.lineWidth = 1;
       ctx.strokeRect(x, y, COLUMN_WIDTH, panelHeight);
 
       ctx.font = `17px ${FONT_FAMILY}`;
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = '#656c5f';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillText(panel.label, x + 8, y + 6);
@@ -151,7 +151,7 @@ export function drawComposite(
         ctx.drawImage(source, drawX, drawY, drawW, drawH);
       } else {
         ctx.font = `17px ${FONT_FAMILY}`;
-        ctx.fillStyle = '#94a3b8';
+        ctx.fillStyle = '#656c5f';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('no book', x + COLUMN_WIDTH / 2, y + panelHeight / 2);
