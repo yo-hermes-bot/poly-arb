@@ -267,12 +267,13 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
   ctx.textAlign = 'left';
 }
 
-/** Slippage over time up to the current frame; y scale from current frame only; optional HT band shade. */
+/** Slippage over time up to the current frame; y scale from current frame only; side filters to one side; optional HT band shade. */
 export function drawSlippage(
   canvas: HTMLCanvasElement,
   frames: Frame[],
   uptoIndex: number,
   shade: readonly [number, number] | null = null,
+  side: 'buy' | 'sell' | null = null,
 ): void {
   const prepared = prep(canvas);
   if (!prepared) return;
@@ -285,12 +286,14 @@ export function drawSlippage(
     return;
   }
 
-  // Y domain from current frame across all 8 series, min 1c.
+  const sides = side ? [side] : (['buy', 'sell'] as const);
+
+  // Y domain from current frame across the selected sides' series, min 1c.
   let maxCents = 1;
   let minCents = 0;
   for (const size of SLIP_SIZES) {
-    for (const side of ['buy', 'sell'] as const) {
-      const cents = slipCents(current.slip?.[side]?.[size], side, current.mid);
+    for (const domainSide of sides) {
+      const cents = slipCents(current.slip?.[domainSide]?.[size], domainSide, current.mid);
       if (cents !== null) {
         if (cents > maxCents) maxCents = cents;
         if (cents < minCents) minCents = cents;
@@ -306,7 +309,7 @@ export function drawSlippage(
     return;
   }
 
-  const plot: Plot = { x0: 54, y0: 30, x1: w - 10, y1: h - 24 };
+  const plot: Plot = { x0: 54, y0: side ? 19 : 30, x1: w - 10, y1: h - 24 };
   const plotW = plot.x1 - plot.x0;
   const plotH = plot.y1 - plot.y0;
   if (plotW <= 0 || plotH <= 0) return;
@@ -321,21 +324,18 @@ export function drawSlippage(
 
   fillShadeBand(ctx, plot, x, shade);
 
-  // Legend: 4 sizes x 2 rows (buy solid, sell dashed).
+  // Legend: 4 sizes x 2 rows combined (buy solid, sell dashed); 1 row split.
   ctx.font = FONT_SMALL;
   ctx.textBaseline = 'middle';
   const colW = plotW / SLIP_SIZES.length;
   SLIP_SIZES.forEach((size, i) => {
     const lx = plot.x0 + i * colW;
     const color = p.slip[size] ?? p.text;
-    const sides = [
-      { side: 'buy' as const, ly: 7 },
-      { side: 'sell' as const, ly: 18 },
-    ];
-    for (const { side, ly } of sides) {
+    sides.forEach((legendSide, sideIndex) => {
+      const ly = 7 + sideIndex * 11;
       ctx.strokeStyle = color;
       ctx.lineWidth = 1.6;
-      ctx.setLineDash(side === 'sell' ? [4, 3] : []);
+      ctx.setLineDash(!side && legendSide === 'sell' ? [4, 3] : []);
       ctx.beginPath();
       ctx.moveTo(lx, ly);
       ctx.lineTo(lx + 16, ly);
@@ -344,7 +344,7 @@ export function drawSlippage(
       ctx.fillStyle = p.muted;
       ctx.textAlign = 'left';
       ctx.fillText(`$${size}`, lx + 20, ly + 0.5);
-    }
+    });
   });
 
   // Grid: y at min, quarters, max; verticals at x ticks (quartiles if wide, else tMin/KO/tMax).
@@ -410,18 +410,18 @@ export function drawSlippage(
 
   for (const size of SLIP_SIZES) {
     const color = p.slip[size] ?? p.text;
-    for (const side of ['buy', 'sell'] as const) {
+    for (const seriesSide of sides) {
       ctx.strokeStyle = color;
       ctx.fillStyle = color;
       ctx.lineWidth = 1.4;
-      ctx.setLineDash(side === 'sell' ? [5, 3] : []);
+      ctx.setLineDash(!side && seriesSide === 'sell' ? [5, 3] : []);
 
       let penDown = false;
       ctx.beginPath();
       for (let i = 0; i <= lastIndex; i += 1) {
         const frame = frames[i];
-        const entry = frame.slip?.[side]?.[size];
-        const cents = slipCents(entry, side, frame.mid);
+        const entry = frame.slip?.[seriesSide]?.[size];
+        const cents = slipCents(entry, seriesSide, frame.mid);
         if (entry && !entry.ok) {
           // X marker at partial slip value if present, else at bottom.
           const yPos = cents !== null ? y(Math.max(minCents, Math.min(maxCents, cents))) : yBottom;
@@ -446,8 +446,8 @@ export function drawSlippage(
       ctx.setLineDash([]);
 
       // Current point dot.
-      const curEntry = current.slip?.[side]?.[size];
-      const curCents = slipCents(curEntry, side, current.mid);
+      const curEntry = current.slip?.[seriesSide]?.[size];
+      const curCents = slipCents(curEntry, seriesSide, current.mid);
       if (curEntry?.ok && curCents !== null) {
         ctx.beginPath();
         ctx.arc(x(current.t), y(Math.max(minCents, Math.min(maxCents, curCents))), 2.6, 0, Math.PI * 2);

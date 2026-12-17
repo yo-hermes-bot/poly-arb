@@ -109,7 +109,7 @@ function setCanvasRef(key: string): (el: Element | null) => void {
   };
 }
 
-const PANEL_KEYS = ['depth', 'slip', 'spread', 'liq'] as const;
+const PANEL_KEYS = ['depth', 'slip-buy', 'slip-sell', 'spread', 'liq'] as const;
 type PanelKey = (typeof PANEL_KEYS)[number];
 
 const collapsedPanels = ref<Record<string, boolean>>({});
@@ -374,13 +374,16 @@ function drawAll(): void {
     mode.value === 'halftime' ? [2400, 4800] : null;
   for (const venue of VENUES) {
     const depthCanvas = canvasEls.value[`${venue.key}-depth`];
-    const slipCanvas = canvasEls.value[`${venue.key}-slip`];
+    const slipBuyCanvas = canvasEls.value[`${venue.key}-slip-buy`];
+    const slipSellCanvas = canvasEls.value[`${venue.key}-slip-sell`];
     const spreadCanvas = canvasEls.value[`${venue.key}-spread`];
     const liqCanvas = canvasEls.value[`${venue.key}-liq`];
     const frame = frameAt(venue.key, tIndex.value);
     if (depthCanvas) drawDepthMap(depthCanvas, frame);
-    if (slipCanvas)
-      drawSlippage(slipCanvas, framesFor(venue.key), tIndex.value, shade);
+    if (slipBuyCanvas)
+      drawSlippage(slipBuyCanvas, framesFor(venue.key), tIndex.value, shade, 'buy');
+    if (slipSellCanvas)
+      drawSlippage(slipSellCanvas, framesFor(venue.key), tIndex.value, shade, 'sell');
     if (spreadCanvas) {
       drawSpread(
         spreadCanvas,
@@ -448,7 +451,7 @@ async function exportVideo(): Promise<void> {
   let recorder: MediaRecorder | undefined;
   try {
     const composite = document.createElement('canvas');
-    const size = exportSize(canvasEls.value['polymarket-depth'] ?? null);
+    const size = exportSize(canvasEls.value);
     composite.width = size.width;
     composite.height = size.height;
     const stream = composite.captureStream(10);
@@ -843,7 +846,8 @@ onUnmounted(() => {
           </dl>
         </header>
 
-        <figure class="panel">
+        <div class="venue-panels">
+        <figure class="panel panel-wide">
           <figcaption>
             <button
               type="button"
@@ -870,20 +874,42 @@ onUnmounted(() => {
             <button
               type="button"
               class="panel-toggle"
-              :aria-expanded="!isCollapsed(panelKey(venue.key, 'slip'))"
-              @click="togglePanel(panelKey(venue.key, 'slip'))"
+              :aria-expanded="!isCollapsed(panelKey(venue.key, 'slip-buy'))"
+              @click="togglePanel(panelKey(venue.key, 'slip-buy'))"
             >
-              <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'slip')) ? '▸' : '▾' }}</span>
-              <span>Slippage, cents</span>
+              <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'slip-buy')) ? '▸' : '▾' }}</span>
+              <span>Buy slippage, cents</span>
             </button>
-            <span class="sub">Buy solid, sell dashed, by size · walk asks (buy) / bids (sell) for $X · slip vs best · ✕ = insufficient depth</span>
+            <span class="sub">By size · walk asks for $X · slip vs best ask · ✕ = insufficient depth</span>
           </figcaption>
           <canvas
-            v-show="!isCollapsed(panelKey(venue.key, 'slip'))"
-            :ref="setCanvasRef(`${venue.key}-slip`)"
+            v-show="!isCollapsed(panelKey(venue.key, 'slip-buy'))"
+            :ref="setCanvasRef(`${venue.key}-slip-buy`)"
             class="chart"
             role="img"
-            :aria-label="`${venue.short} slippage chart for ${outcomeLabel}`"
+            :aria-label="`${venue.short} buy slippage chart for ${outcomeLabel}`"
+          ></canvas>
+        </figure>
+
+        <figure class="panel panel-r">
+          <figcaption>
+            <button
+              type="button"
+              class="panel-toggle"
+              :aria-expanded="!isCollapsed(panelKey(venue.key, 'slip-sell'))"
+              @click="togglePanel(panelKey(venue.key, 'slip-sell'))"
+            >
+              <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'slip-sell')) ? '▸' : '▾' }}</span>
+              <span>Sell slippage, cents</span>
+            </button>
+            <span class="sub">By size · walk bids for $X · slip vs best bid · ✕ = insufficient depth</span>
+          </figcaption>
+          <canvas
+            v-show="!isCollapsed(panelKey(venue.key, 'slip-sell'))"
+            :ref="setCanvasRef(`${venue.key}-slip-sell`)"
+            class="chart"
+            role="img"
+            :aria-label="`${venue.short} sell slippage chart for ${outcomeLabel}`"
           ></canvas>
         </figure>
 
@@ -910,7 +936,7 @@ onUnmounted(() => {
           ></canvas>
         </figure>
 
-        <figure class="panel">
+        <figure class="panel panel-r">
           <figcaption>
             <button
               type="button"
@@ -932,6 +958,7 @@ onUnmounted(() => {
             :aria-label="`${venue.short} liquidity within 5 cents of mid chart for ${outcomeLabel}`"
           ></canvas>
         </figure>
+        </div>
       </section>
     </main>
 
