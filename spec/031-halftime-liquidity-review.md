@@ -42,10 +42,10 @@ branch/commit/PR, subagents per task, no merge to main. PR base =
 
 | # | Task | Reviewer criterion | Commit |
 |---|---|---|---|
-| 1 | Coverage probe for KO+40..+80m, 11 games x PM/HL YES (subagent) | Per game/venue min/max rel. KO + bin row counts; exceptions list; decides usable subset | — |
-| 2 | `script/book_audit/halftime.py`: 5s held-last frames KO+0..KO+105m (as far as coverage allows), per-asset 5-min bin medians -> `analytics/halftime-liquidity.csv` (subagent) | Script runs offline exit 0; CSV rows per asset/bin; spot-check one asset/bin vs direct parquet query | — |
-| 3 | Verdict tables + spec/ADR write-up (orchestrator) | Pooled 5-min profile per venue, W_pre/W_ht/W_post medians, per-game directions, verdict per D5 stated plainly | — |
-| 4 | Verify: ruff/ty checklist + independent spot-check (orchestrator) | Checklist clean; one bin median reproduced by an independent one-off query | — |
+| 1 | Coverage probe for KO+40..+80m, 11 games x PM/HL YES (subagent) | Per game/venue min/max rel. KO + bin row counts; exceptions list; decides usable subset | `0edc112` |
+| 2 | `script/book_audit/halftime.py`: 5s held-last frames KO+0..KO+105m (as far as coverage allows), per-asset 5-min bin medians -> `analytics/halftime-liquidity.csv` (subagent) | Script runs offline exit 0; CSV rows per asset/bin; spot-check one asset/bin vs direct parquet query | `f75bf87` |
+| 3 | Verdict tables + spec/ADR write-up (orchestrator) | Pooled 5-min profile per venue, W_pre/W_ht/W_post medians, per-game directions, verdict per D5 stated plainly | `f75bf87` |
+| 4 | Verify: ruff/ty checklist + independent spot-check (orchestrator) | Checklist clean; one bin median reproduced by an independent one-off query | `f75bf87` |
 
 ## Touched files (verified against working tree)
 
