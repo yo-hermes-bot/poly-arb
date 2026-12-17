@@ -5,6 +5,7 @@ Base branch: `spec/029-book-pregame-audit` (tip `6feb268` at branch-off)
 Overrides per `.opencode/commands/supreme_orchestrator.md`: orchestrator
 branch/commit/PR, subagents per task, no merge to main. PR base =
 `spec/029-book-pregame-audit`, never `main` (the app does not exist on main).
+PR: https://github.com/yo-hermes-bot/poly-arb/pull/19
 
 ## Overall task
 
