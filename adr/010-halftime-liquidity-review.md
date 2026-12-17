@@ -43,3 +43,15 @@ Status: accepted 2026-12-17 (human decisions D1-D7 in spec 031).
   frequency as long as gaps stay <= ~1 min (verified <= 63s in-window).
 - Verdict applies per venue (PM vs HL separately); a split verdict is a
   finding, not a schema break.
+
+## Outcome (2026-12-17, spec 031 results)
+
+- D5 verdict: **SUPPORTED on both venues.** Pooled median depth5_total:
+  PM 90,400 (W_pre) → 144,646 (W_ht) → 74,521 (W_post); HL 773 → 1,570 →
+  757. HL spread narrows in W_ht (3.24c → 2.55c → 3.23c); PM spread is
+  tick-pinned at 1.00c throughout.
+- Profile shape: elevation from bin 35-45 (late first half), peak in bins
+  50-60 (the break), sharp drop at bin 65 — consistent with "returns for
+  half-time, gone after the restart", not merely a late-half effect.
+- Per-game: PM ht>both baselines in 8/9 games; HL ht>post in 9/9,
+  ht>pre in 6/9.

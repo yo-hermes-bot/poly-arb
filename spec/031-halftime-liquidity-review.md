@@ -93,9 +93,59 @@ branch/commit/PR, subagents per task, no merge to main. PR base =
 - NO assets mirror YES timestamps almost exactly (HL identical 66/66 pairs);
   no extra coverage there.
 
-## Results (filled at Task 3)
+## Results (2026-12-17, orchestrator)
 
-TBD.
+Headline set: 9 full-coverage games x 3 outcomes = 27 YES assets/venue.
+`analytics/halftime-liquidity.csv`: 1386 rows (66 assets x 21 bins);
+`covered=false` only for the ata-int/get-mad tails and bin 100-105 of
+`ucl-psg-rom`/`ucl-spo-mnu` (last rows KO+102.3m).
+
+Pooled window medians of `depth5_total` (per-asset window median, then
+pooled median across assets; D5):
+
+| Venue | W_pre 5-35m | W_ht 40-80m | W_post 85-105m | HT vs pre | HT vs post | Verdict |
+|---|---|---|---|---|---|---|
+| Polymarket | 90,400 | 144,646 | 74,521 | +60% | +94% | **SUPPORTED** |
+| Hyperliquid | 773 | 1,570 | 757 | +103% | +107% | **SUPPORTED** |
+
+Sensitivity W_post = 85-100m (drops the censored bin 100-105): PM 76,834,
+HL 674 — verdict unchanged. HL spread corroborates: 3.24c pre / 2.55c HT /
+3.23c post (narrows at HT); PM spread pinned at the 1.00c tick floor in
+all windows.
+
+Pooled 5-min profile (median `depth5_total` across the 27 assets/venue):
+
+| Bin (KO+min) | PM | HL | | Bin | PM | HL |
+|---|---|---|---|---|---|---|
+| 0 | 80,439 | 1,768 | | 55 | 158,631 | 1,801 |
+| 5 | 103,705 | 774 | | 60 | 145,712 | 2,156 |
+| 10 | 97,337 | 726 | | 65 | 98,570 | 829 |
+| 15 | 85,134 | 984 | | 70 | 121,646 | 872 |
+| 20 | 87,171 | 789 | | 75 | 97,680 | 750 |
+| 25 | 78,836 | 679 | | 80 | 95,615 | 1,226 |
+| 30 | 95,416 | 760 | | 85 | 76,834 | 644 |
+| 35 | 109,376 | 1,181 | | 90 | 81,398 | 894 |
+| 40 | 113,796 | 1,260 | | 95 | 71,865 | 421 |
+| 45 | 100,371 | 1,329 | | 100 | 72,209 | 0 |
+| 50 | 154,319 | 1,781 | | | | |
+
+- Peak sits in bins 50-60 on both venues (the break), with elevation
+  already visible at 35-45 (late first half) and a sharp drop at bin 65
+  (PM 145.7k→98.6k; HL 2,156→829) — i.e. liquidity is gone once the
+  second half is under way. PM bin 70 rebounds (121.6k) while HL stays
+  low; pooled-median quirk, does not affect the window verdict.
+- Per-game depth5 direction: PM ht>pre and ht>post in 8/9 games
+  (exception `ucl-slp-vil-2026-11-25`); HL ht>post in 9/9, ht>pre in 6/9
+  (exceptions `ucl-slp-vil`, `uel-oly-mil1`, `unl-geo-hun` — high W_pre).
+- HL bin 100-105 pooled depth5 = 0 (spread 26.8c): HL books effectively
+  dead late in several games; only 21/27 assets covered there.
+- Spot-check (Task 4): `unl-esp-eng` PM home bin 40-45 median depth5 —
+  CSV 136457.085 vs independent recompute via `frames._load_books` path
+  136457.09. Match.
+- Run note: first implementation materializing all `_BookRow`s per asset
+  was SIGKILLed (exit 137, OOM on ~164k PM rows/asset); `halftime.py`
+  now loads timestamps first and fetches only the <=1261 held-last rows
+  per asset (`is_in` filter). Same frames semantics, ~50s total run.
 
 ## Verification commands (offline)
 
