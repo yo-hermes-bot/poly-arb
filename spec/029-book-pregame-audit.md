@@ -53,6 +53,9 @@ of kept/dropped games before any downstream use of the filtered set.
 | 12 | Frame extraction for 6 span-pass games (`frames.py` KEPT_SLUGS 5→11) | 6 new JSONs × 241 frames, toml mapping chains pass, 72/72 coverage gate, summary 198 rows | `d5e0fbb` |
 | 13 | App: +6 game selector entries, +20×/50× speeds | `web/book-depth/src/App.vue` GAMES/SPEEDS; build passes | `d5e0fbb` |
 | 14 | Verify: build + agent-browser (orchestrator) | New-game switch + 20×/50× advance measured, screenshots, readout vs JSON | `d5e0fbb` |
+| 15 | Composite canvas lib `src/lib/export.ts` (subagent A) | `drawComposite`/`pickVideoMimeType`/`videoExtension` per contract below; `tsc --noEmit` clean | — |
+| 16 | App export wiring: button, recorder loop, download (subagent B) | `Export video`→progress/Cancel, ~24s fixed pace, position restored, inline error if unsupported; `npm run build` passes | — |
+| 17 | Verify: build + agent-browser export run (orchestrator) | Blob >0 bytes with expected MIME, button state restored, screenshot; checklist clean | — |
 
 ## Touched files (verified against working tree)
 
@@ -67,6 +70,8 @@ of kept/dropped games before any downstream use of the filtered set.
 | `script/arb_exec/*.toml` | yes | read-only cross-check of slug/kickoff |
 | `script/arb_config/gamma.py` | yes | reference only (`_kickoff`, `gameStartTime` parsing); not modified |
 | `adr/003-book-depth-animation.md` | new | Part 2 decisions D7-D12 |
+| `adr/004-video-export.md` | new | Part 5 decisions D20-D22 |
+| `web/book-depth/src/lib/export.ts` | new | Part 5 composite canvas + MIME helpers (no Vue import) |
 | `script/book_audit/frames.py` | new | frame extraction (Part 2 Task 6) |
 | `web/book-depth/package.json` (+vite/vue/ts configs) | new | Vue app scaffold |
 | `web/book-depth/src/**` | new | synced depth/slippage/delta panels + Part 3 spread/liquidity panels |
@@ -200,6 +205,34 @@ Part 4 results (2026-12-17):
   50× from −600 advanced to −485 in 2.3s, 20× to −560 in 2.1s; screenshot
   `/tmp/opencode/book029-part4-psg-rom-KO.png`.
 - `ruff format .` + `ruff check .` + `ty check` + `git diff --check` clean.
+
+## Part 5 — Video export button (added 2026-12-17, human go)
+
+Human request: a button that extracts the animation as a shareable video.
+Orchestration: supreme orchestrator (spec/ADR, integration, verify, commit/PR);
+subagent A = composite lib, subagent B = App wiring (disjoint files, contract below).
+
+| # | Decision | Value |
+|---|---|---|
+| D20 | Format/scope | Portrait 720×1280 offscreen composite; all 10 panels via `drawImage` of live canvases, letterboxed (aspect preserved); title + KO clock + compact venue readouts on-canvas; summary/footer omitted |
+| D21 | Pace | Fixed: all 241 frames stepped at 10fps (~24s realtime encode), independent of speed selector. Live playback paused, prior `tIndex` restored after; Cancel discards |
+| D22 | Recorder | `captureStream(10)` + `MediaRecorder`, first supported MIME MP4→WebM (~5Mbps), auto-download `book-depth-<slug>-<outcome>.<ext>`; unsupported → inline error. No deps/server/ffmpeg/getDisplayMedia |
+
+`src/lib/export.ts` contract (subagents must match exactly):
+
+```ts
+export const EXPORT_WIDTH = 720;
+export const EXPORT_HEIGHT = 1280;
+export interface VenueMeta { key: VenueKey; short: string; label: string; lines: [string, string]; }
+export interface CompositeMeta {
+  title: string; subtitle: string; clock: string; wallClock: string;
+  outcomeLabel: string; venues: VenueMeta[];
+}
+// sources keyed `${venue.key}-depth|slip|change|spread|liq`, panel order as listed
+export function drawComposite(canvas: HTMLCanvasElement, sources: Record<string, HTMLCanvasElement | null>, meta: CompositeMeta): void;
+export function pickVideoMimeType(): string | null; // first supported: mp4(avc1), mp4, webm(vp9), webm
+export function videoExtension(mime: string): string; // 'mp4' | 'webm'
+```
 
 ## Verification commands (offline-equivalent after Gamma cache)
 
