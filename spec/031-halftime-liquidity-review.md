@@ -95,6 +95,8 @@ branch/commit/PR, subagents per task, no merge to main. PR base =
 
 ## Results (2026-12-17, orchestrator)
 
+PR: https://github.com/yo-hermes-bot/poly-arb/pull/20 (base `spec/030-book-depth-ui-refresh`, not merged)
+
 Headline set: 9 full-coverage games x 3 outcomes = 27 YES assets/venue.
 `analytics/halftime-liquidity.csv`: 1386 rows (66 assets x 21 bins);
 `covered=false` only for the ata-int/get-mad tails and bin 100-105 of
