@@ -48,6 +48,8 @@ of kept/dropped games before any downstream use of the filtered set.
 | 7 | Vue depth-animation app (subagent) | `web/book-depth/` Vite+Vue3+TS; synced PM\|HL panels, scrubber+play, build passes | `16248af` |
 | 8 | Verify: build + agent-browser drive-through + spot-check frames (orchestrator) | Screenshots at KO-1m/KO/KO+5m, 0 console errors, 3-frame parquet spot-checks match | `8975a82` |
 | 9 | Part 2 checkpoint: human reviews animation before any liquidity conclusion | STOP after PR update | — |
+| 10 | Spread + liquidity≤5¢ panels (PM\|HL, −600…+600s) | `web/book-depth/src/lib/draw.ts` + `src/App.vue`; split bid/ask liquidity lines, log toggle, cursor readout | — |
+| 11 | Verify: build + agent-browser drive-through (orchestrator) | Screenshots KO−1m/KO/KO+5m linear+log, 10 canvases painted, readout spot-check vs JSON | — |
 
 ## Touched files (verified against working tree)
 
@@ -64,7 +66,7 @@ of kept/dropped games before any downstream use of the filtered set.
 | `adr/003-book-depth-animation.md` | new | Part 2 decisions D7-D12 |
 | `script/book_audit/frames.py` | new | frame extraction (Part 2 Task 6) |
 | `web/book-depth/package.json` (+vite/vue/ts configs) | new | Vue app scaffold |
-| `web/book-depth/src/**` | new | synced depth/slippage/delta panels |
+| `web/book-depth/src/**` | new | synced depth/slippage/delta panels + Part 3 spread/liquidity panels |
 | `web/book-depth/public/data/<slug>.json` x5 | new | generated frames (`.gitignore` exception needed: root `*.json`) |
 | `data/book/venue=hyperliquid/**/*.parquet` | yes | read-only |
 
@@ -126,6 +128,24 @@ Part 2 results (2026-12-17):
   scrub KO-1m/KO/KO+5m, game switch) with screenshots, 6 canvases painted;
   `ruff check .` + `ty check` clean.
 - STOPPED at Part 2 checkpoint (Task 9): no liquidity conclusion until human review.
+
+## Part 3 — Spread + liquidity≤5¢ over time (added 2026-12-17, human go)
+
+Human request: plot (1) ask−bid spread −600…+600s and (2) liquidity within 5¢ of mid
+−600…+600s. Task 9 checkpoint remains open; Part 3 does not draw a liquidity conclusion.
+
+Locked decisions (human choices, 2026-12-17):
+
+| # | Decision | Value |
+|---|---|---|
+| D13 | Metrics, client-side from existing frame JSON (no `frames.py`/JSON regen) | Spread¢ = `(best_ask − best_bid)·100`; liq≤5¢ bid = Σ bid sizes `price ≥ mid−0.05`, ask = Σ ask sizes `price ≤ mid+0.05` (shares, same units as `depth5_*`) |
+| D14 | Layout | Per-venue panels after existing panels: Spread PM\|HL row, Liquidity≤5¢ PM\|HL row (10 canvases total); existing game/outcome selectors + synced scrubber/play; full −600…+600s series drawn with KO line + cursor at current frame (unlike slippage history-to-cursor) |
+| D15 | Liquidity lines | Split bid (green) / ask (red) lines per venue, matching depth-map colours; bid+ask+total also in venue readout; `mid=null` → gap (not 0), empty side → 0 |
+| D16 | Scale | Spread linear ¢; liquidity linear default + one global log10 toggle (liquidity row only); y-domain = full-series max per venue+outcome, stable during play, max labelled |
+
+Range check (2026-12-17, all 5 games pooled outcomes, from frame JSON): spread PM
+max 2–4¢ vs HL max 14–90¢; liquidity/side median PM 100–315k vs HL 1.3–6.4k —
+justifies per-venue y-axes and the log toggle (D14/D16).
 
 ## Verification commands (offline-equivalent after Gamma cache)
 
