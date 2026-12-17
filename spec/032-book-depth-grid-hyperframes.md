@@ -42,14 +42,31 @@ Full rationale: `adr/012-book-depth-panel-grid.md` (Part 1); Part 2 ADR after sp
 
 | # | Task | Reviewer criterion | Commit |
 |---|---|---|---|
-| 1 | Spec + ADR 012 + branch (orchestrator) | This spec + ADR committed; base branch named above | this commit |
-| 2 | Split slippage renderer (subagent A) | `src/lib/draw.ts`: `side` filter plots one side only (solid lines, own y-domain, single-row legend); combined default unchanged; `tsc --noEmit` clean | TBD |
-| 3 | Grid layout + no container padding (orchestrator) | `src/App.vue` + `src/style.css`: 1-2-2 grid per venue, 5 panels/venue (10 canvases), `.app`/`.transport` side padding gone, collapse works per new keys, kickoff + halftime modes intact | TBD |
-| 4 | Export composite mirrors grid (subagent A) | `src/lib/export.ts`: rows `[depth] / [slip-buy, slip-sell] / [spread, liq]`; `exportSize` fits row aspects; `tsc --noEmit` clean | TBD |
-| 5 | Verify Part 1: build + browser drive-through (subagent B + orchestrator) | `npm run build` + `tsc --noEmit` pass; agent-browser: 10 canvases painted, no h-overflow, grid rows correct at desktop width, buy/sell panels differ, 0 console errors; export composite non-blank with new labels | TBD |
+| 1 | Spec + ADR 012 + branch (orchestrator) | This spec + ADR committed; base branch named above | `a23ade7` |
+| 2 | Split slippage renderer (subagent A) | `src/lib/draw.ts`: `side` filter plots one side only (solid lines, own y-domain, single-row legend); combined default unchanged; `tsc --noEmit` clean | `eb2f153` |
+| 3 | Grid layout + no container padding (orchestrator) | `src/App.vue` + `src/style.css`: 1-2-2 grid per venue, 5 panels/venue (10 canvases), `.app`/`.transport` side padding gone, collapse works per new keys, kickoff + halftime modes intact | `eb2f153` |
+| 4 | Export composite mirrors grid (subagent A) | `src/lib/export.ts`: rows `[depth] / [slip-buy, slip-sell] / [spread, liq]`; `exportSize` fits row aspects; `tsc --noEmit` clean | `eb2f153` |
+| 5 | Verify Part 1: build + browser drive-through (subagent B + orchestrator) | `npm run build` + `tsc --noEmit` pass; agent-browser: 10 canvases painted, no h-overflow, grid rows correct at desktop width, buy/sell panels differ, 0 console errors; export composite non-blank with new labels | `eb2f153` |
 | 6 | Part 2 spike: HyperFrames local render (orchestrator) | Minimal composition renders to a playable MP4 on this host via `npx hyperframes` (ffmpeg/Chromium provisioning documented); go/no-go recorded in spec + ADR | TBD |
 | 7 | Part 2: book-depth HyperFrames composition + export path (subagent A) | Composition under `web/book-depth/` renders the page composite deterministically from game JSON; documented render command produces MP4 >0 bytes offline (after one-time install) | TBD |
 | 8 | Verify Part 2 + PR (orchestrator) | Rendered MP4 probed (duration/codec/size); human-verifiable stills/page; PR opened against `spec/031-halftime-liquidity-review`, not merged | TBD |
+
+Part 1 results (2026-12-17, orchestrator):
+
+- Subagent A: `drawSlippage` side filter (split = solid, own y-domain,
+  single-row legend, plot y0 19; combined unchanged) + `export.ts`
+  `PANEL_ROWS` 1-2-2 with shared per-row height maths for `exportSize` /
+  `drawComposite`; `tsc --noEmit` + `vite build` clean.
+- Subagent B browser verify (1280px viewport): 10/10 canvases painted;
+  geometry row1 depth full width, row2 slip-buy/slip-sell same row
+  (~0.47x depth width each), row3 spread+liq same row; `.app` padding
+  L/R `0px`, `.transport` margin `0px`; buy≠sell pixel hashes differ;
+  scrub/play/log10/collapse/outcome-switch/halftime all pass, 0 console
+  errors, no h-overflow; PM mid at KO `0.455` matches JSON frame t=0.
+- Full export path: MP4 downloaded (2,004,169 B), button restored.
+  Screenshots `/tmp/opencode/grid032.png`, `/tmp/opencode/grid032-ht.png`.
+- Orchestrator: `npm run build` + `npx tsc --noEmit` + `git diff --check`
+  clean; `uv run ruff check .` + `uv run ty check` clean (no py changes).
 
 ## Touched files (verified against working tree)
 
