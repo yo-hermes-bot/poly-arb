@@ -50,9 +50,9 @@ of kept/dropped games before any downstream use of the filtered set.
 | 9 | Part 2 checkpoint: human reviews animation before any liquidity conclusion | STOP after PR update | — |
 | 10 | Spread + liquidity≤5¢ panels (PM\|HL, −600…+600s) | `web/book-depth/src/lib/draw.ts` + `src/App.vue`; split bid/ask liquidity lines, log toggle, cursor readout | `96c5235` |
 | 11 | Verify: build + agent-browser drive-through (orchestrator) | Screenshots KO−1m/KO/KO+5m linear+log, 10 canvases painted, readout spot-check vs JSON | `96c5235` |
-| 12 | Frame extraction for 6 span-pass games (`frames.py` KEPT_SLUGS 5→11) | 6 new JSONs × 241 frames, toml mapping chains pass, 72/72 coverage gate, summary 198 rows | — |
-| 13 | App: +6 game selector entries, +20×/50× speeds | `web/book-depth/src/App.vue` GAMES/SPEEDS; build passes | — |
-| 14 | Verify: build + agent-browser (orchestrator) | New-game switch + 20×/50× advance measured, screenshots, readout vs JSON | — |
+| 12 | Frame extraction for 6 span-pass games (`frames.py` KEPT_SLUGS 5→11) | 6 new JSONs × 241 frames, toml mapping chains pass, 72/72 coverage gate, summary 198 rows | `d5e0fbb` |
+| 13 | App: +6 game selector entries, +20×/50× speeds | `web/book-depth/src/App.vue` GAMES/SPEEDS; build passes | `d5e0fbb` |
+| 14 | Verify: build + agent-browser (orchestrator) | New-game switch + 20×/50× advance measured, screenshots, readout vs JSON | `d5e0fbb` |
 
 ## Touched files (verified against working tree)
 
@@ -188,6 +188,18 @@ Locked decisions:
 | D17 | Games in app | 5 → 11, appending `unl-geo-hun-2026-11-14`, `ucl-slp-vil-2026-11-25`, `ucl-spo-mnu-2026-11-25`, `ucl-psg-rom-2026-11-25`, `uel-cel1-bou-2026-11-26`, `uel-oly-mil1-2026-11-26` (existing order/default unchanged). HL mapping via existing toml pairs in `script/arb_exec/` (all 36 PM tokens present); pre-check 2026-12-17: 72/72 assets pass coverage gate (PM first −613…−1416s, HL first −615…−1572s) |
 | D18 | Pipeline | `KEPT_SLUGS` in `script/book_audit/frames.py` 5→11; regenerate all JSONs (existing 5 must stay byte-identical) + summary CSV (90→198 rows). No contract/schema change |
 | D19 | Speeds | `SPEEDS = [0.5, 1, 2, 4, 10, 20, 50]`; tick logic unchanged (reads `speed.value` live each 100ms; 50× = 1 frame/tick) |
+
+Part 4 results (2026-12-17):
+
+- `frames.py` run exit 0: 132/132 assets pass coverage (12/game × 11), 6 new JSONs
+  241 frames/asset, 0 empty home frames; existing 5 JSONs byte-identical (md5);
+  summary CSV 198 rows.
+- Verified: `npm run build` OK (dist data = 11 files); agent-browser — selector lists
+  11 games / speeds `[0.5,1,2,4,10,20,50]`; PSG-Roma KO readouts match independent
+  Python (PM mid 0.655 spread 1.00c liq tot 1027.7k; HL 0.655 / 0.86c / 8.2k);
+  50× from −600 advanced to −485 in 2.3s, 20× to −560 in 2.1s; screenshot
+  `/tmp/opencode/book029-part4-psg-rom-KO.png`.
+- `ruff format .` + `ruff check .` + `ty check` + `git diff --check` clean.
 
 ## Verification commands (offline-equivalent after Gamma cache)
 
