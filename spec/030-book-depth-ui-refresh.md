@@ -61,20 +61,45 @@ Verification results (2026-12-17):
   CSS, palette consistent; its three findings (delta contrast, canvas/export
   ground mismatch, undocumented tokens) are fixed above.
 
+## Part 2 (human ask, 2026-12-17): dark mode + export parity
+
+| # | Task | Reviewer criterion | Commit |
+|---|---|---|---|
+| 6 | Dark theme tokens + toggle (orchestrator) | `data-theme` switch with system default and localStorage persistence, no first-paint flash; toggle in top bar; both themes meet AA | `a3580ee` |
+| 7 | Canvas palette follows theme (subagent A) | `draw.ts` reads CSS custom properties via `src/lib/palette.ts`; charts repaint on toggle; no hardcoded theme hexes left | `a3580ee` |
+| 8 | Export composite mirrors the page (orchestrator) | Same header content (match, competition/date, outcome, phase, clock, wall clock, kickoff), venue stat blocks (mid/spread/liq + detail line), panel titles; theme-aware; 1080 wide, height from chart aspect | `a3580ee` |
+| 9 | Verify both themes + export composite (subagent B + orchestrator) | Toggle persists across reload, 8 canvases repaint, composite canvas non-blank with expected labels and correct size in both themes, no runtime errors, build passes | `a3580ee` `d23e7e7` |
+
+Verification results, Part 2 (2026-12-17):
+
+- `npm run build` + `npx tsc --noEmit` pass.
+- Theme: default light; Dark toggle sets `data-theme=dark`, persists to
+  localStorage and survives reload (body `#12150e`, toggle stays Dark); all
+  8 canvases repaint on toggle; `theme-color` meta follows; Light restores.
+- Export composite rendered directly in the page at 1080×1000: dark ground
+  `#12150e` with panel `#1a1e15`, light ground `#f1f2ed` with panel
+  `#ffffff`; ~6k distinct colours, 72% non-background pixels.
+- Audit subagent: `exportSize` and `drawComposite` panel maths agree, no
+  header overlap at 1080, every `CompositeMeta` field consumed, export loop
+  identical to spec 029. Its findings (unguarded localStorage, faint dark
+  hairlines, undocumented `--shade`/`--ink-hover`) are fixed in `d23e7e7`.
+
 ## Touched files (verified against working tree)
 
 | Path | Exists? | Change |
 |---|---|---|
 | `spec/030-book-depth-ui-refresh.md` | new | this spec |
 | `adr/008-book-depth-ui-system.md` | new | visual-system decision record |
+| `adr/009-book-depth-dark-mode.md` | new | dark palette + export parity record |
 | `web/book-depth/package.json` | yes | font dependencies |
 | `web/book-depth/package-lock.json` | yes | lockfile |
-| `web/book-depth/index.html` | yes | title, theme-color |
+| `web/book-depth/index.html` | yes | title, theme-color, theme bootstrap |
 | `web/book-depth/src/main.ts` | yes | font imports |
-| `web/book-depth/src/style.css` | yes | full design system rewrite |
-| `web/book-depth/src/App.vue` | yes | markup restructure, same script behaviour |
-| `web/book-depth/src/lib/draw.ts` | yes | chart palette only |
-| `web/book-depth/src/lib/export.ts` | yes | composite palette/font only |
+| `web/book-depth/src/style.css` | yes | full design system rewrite + dark tokens |
+| `web/book-depth/src/App.vue` | yes | markup restructure, theme toggle, export meta |
+| `web/book-depth/src/lib/palette.ts` | new | CSS-variable palette reader |
+| `web/book-depth/src/lib/draw.ts` | yes | chart palette from theme |
+| `web/book-depth/src/lib/export.ts` | yes | composite mirrors page, theme-aware |
 
 ## Key constants (design tokens)
 
