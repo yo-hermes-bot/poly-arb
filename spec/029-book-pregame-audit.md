@@ -163,6 +163,13 @@ Part 3 results (2026-12-17):
   redraws via the existing `drawAll` watch. No data/JSON change.
 - Follow-up (2026-12-17): chart y-axes show 5 tick values (0/25/50/75/100% of domain;
   depth-change ±max, ±max/2, 0) instead of 3; log10 liquidity keeps power-of-10 ticks.
+- Follow-up (2026-12-17): span−600…+600s scan (PM only, any-token rollup, per-token
+  min/max `timestamp_ms` rel. cached KO; `analytics/book-prepost10m.csv`, 132 rows):
+  11/22 games pass, all 6/6 tokens — current 5 plus 6 others: `unl-geo-hun-2026-11-14`
+  (first −626s), `ucl-slp-vil-2026-11-25` (−1416s), `ucl-spo-mnu-2026-11-25` (−750s),
+  `ucl-psg-rom-2026-11-25` (−749s), `uel-oly-mil1-2026-11-26` (−749s),
+  `uel-cel1-bou-2026-11-26` (−746s). Post side never binds (last ≥ +3591s in all 11);
+  HL mapping/coverage for the 6 is a separate gate before animation use.
 - Task 9 (Part 2 liquidity conclusion) still open — Part 3 draws no conclusion.
 
 ## Verification commands (offline-equivalent after Gamma cache)
