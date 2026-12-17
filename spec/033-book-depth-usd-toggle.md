@@ -42,7 +42,7 @@ Base branch: `spec/032-book-depth-grid-hyperframes` (book-depth exists only on t
 | 2 | `draw.ts`: `SizeUnit`, USD level sums, `drawDepthMap`/`drawLiquidity`/`liquidityWithin5c` take unit, `$` tick labels | `grep SizeUnit web/book-depth/src/lib/draw.ts` hits; shares mode keeps old behaviour | b66d58f |
 | 3 | `App.vue`: USD/Shares segmented toggle (default USD), watch redraw, readouts + panel subs + summary Depth5 follow unit | Toggle visible in transport row; flipping redraws both panels same frame | b66d58f |
 | 4 | Verify offline: `tsc --noEmit` + `npm run build`; numeric spot-check USD = Σ price×size on a real frame vs shares | Commands pass; spot-check numbers recorded below | b66d58f, fix d68b10a |
-| 5 | Push branch, open PR against `spec/032-book-depth-grid-hyperframes` (never merge to main) | PR URL recorded below (or blocked-reason if no gh auth) | — (blocked, see Results) |
+| 5 | Push branch, open PR against `spec/032-book-depth-grid-hyperframes` (never merge to main) | PR URL recorded below (or blocked-reason if no gh auth) | PR #21 (see Results) |
 
 ## Touched files (verified against working tree)
 
@@ -74,8 +74,7 @@ Base branch: `spec/032-book-depth-grid-hyperframes` (book-depth exists only on t
   `draw.ts`); draw path covered by diff review + typecheck/build.
 - Verifier low defect fixed in d68b10a: draw-function unit defaults now `'usd'`
   (were `'shares'`; all App callers passed explicitly, so behaviour unchanged).
-- Task 5: branch pushed (`spec/033-book-depth-usd-toggle`). PR blocked — no
-  `gh` auth on this host (`gh auth login` required, same as spec 032 Task 8).
-  Compare URL: https://github.com/yo-hermes-bot/poly-arb/compare/spec/032-book-depth-grid-hyperframes...spec/033-book-depth-usd-toggle
-  Open the stacked PR against `spec/032-book-depth-grid-hyperframes` after
-  `gh auth login`; never merge to main from this branch.
+- Task 5: branch pushed (`spec/033-book-depth-usd-toggle`). PR opened with
+  `GH_TOKEN=$(cat /run/secrets/github_pat)` (AGENTS.md GitHub section):
+  https://github.com/yo-hermes-bot/poly-arb/pull/21 — stacked on
+  `spec/032-book-depth-grid-hyperframes`; never merge to main from this branch.
