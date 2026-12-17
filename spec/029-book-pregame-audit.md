@@ -48,8 +48,8 @@ of kept/dropped games before any downstream use of the filtered set.
 | 7 | Vue depth-animation app (subagent) | `web/book-depth/` Vite+Vue3+TS; synced PM\|HL panels, scrubber+play, build passes | `16248af` |
 | 8 | Verify: build + agent-browser drive-through + spot-check frames (orchestrator) | Screenshots at KO-1m/KO/KO+5m, 0 console errors, 3-frame parquet spot-checks match | `8975a82` |
 | 9 | Part 2 checkpoint: human reviews animation before any liquidity conclusion | STOP after PR update | — |
-| 10 | Spread + liquidity≤5¢ panels (PM\|HL, −600…+600s) | `web/book-depth/src/lib/draw.ts` + `src/App.vue`; split bid/ask liquidity lines, log toggle, cursor readout | — |
-| 11 | Verify: build + agent-browser drive-through (orchestrator) | Screenshots KO−1m/KO/KO+5m linear+log, 10 canvases painted, readout spot-check vs JSON | — |
+| 10 | Spread + liquidity≤5¢ panels (PM\|HL, −600…+600s) | `web/book-depth/src/lib/draw.ts` + `src/App.vue`; split bid/ask liquidity lines, log toggle, cursor readout | `96c5235` |
+| 11 | Verify: build + agent-browser drive-through (orchestrator) | Screenshots KO−1m/KO/KO+5m linear+log, 10 canvases painted, readout spot-check vs JSON | `96c5235` |
 
 ## Touched files (verified against working tree)
 
@@ -146,6 +146,19 @@ Locked decisions (human choices, 2026-12-17):
 Range check (2026-12-17, all 5 games pooled outcomes, from frame JSON): spread PM
 max 2–4¢ vs HL max 14–90¢; liquidity/side median PM 100–315k vs HL 1.3–6.4k —
 justifies per-venue y-axes and the log toggle (D14/D16).
+
+Part 3 results (2026-12-17):
+
+- Implemented: `spreadCents`/`liquidityWithin5c`/`drawSpread`/`drawLiquidity` in
+  `web/book-depth/src/lib/draw.ts`; Spread + Liquidity≤5¢ panels, `liqLog` toggle and
+  liq≤5c bid/ask/total readouts in `src/App.vue`. No `frames.py`/JSON change.
+- Verified: `npm run build` OK; agent-browser on 4173 — 10/10 canvases painted,
+  scrub KO−1m/KO/KO+5m readouts match independent Python from frame JSON
+  (e.g. esp-eng home PM −60s liq tot 915.7k; HL +300s spread 17.68c, liq 0/0),
+  log toggle checks + redraws (`log10` figcaption). Screenshots:
+  `/tmp/opencode/book029-part3-{preKOminus1m,KO,postKOplus5m,postKOlog}.png`.
+- `uv run ruff format .` + `ruff check .` + `ty check` + `git diff --check` clean.
+- Task 9 (Part 2 liquidity conclusion) still open — Part 3 draws no conclusion.
 
 ## Verification commands (offline-equivalent after Gamma cache)
 
