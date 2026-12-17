@@ -1,4 +1,4 @@
-"""Extract 5s book-depth frames around kickoff for the 5 kept games."""
+"""Extract 5s book-depth frames around kickoff for the 11 kept games."""
 
 import argparse
 import bisect
@@ -20,8 +20,14 @@ KEPT_SLUGS: Final[tuple[str, ...]] = (
     "unl-pol-swe-2026-11-17",
     "sea-ata-int-2026-11-22",
     "lal-get-mad-2026-11-22",
+    "unl-geo-hun-2026-11-14",
+    "ucl-slp-vil-2026-11-25",
+    "ucl-spo-mnu-2026-11-25",
+    "ucl-psg-rom-2026-11-25",
+    "uel-cel1-bou-2026-11-26",
+    "uel-oly-mil1-2026-11-26",
 )
-"""Kept game slugs from the spec/029 checkpoint, in report order."""
+"""Kept slugs: spec/029 checkpoint five, then Part 4 span-pass six appended."""
 
 OUTCOMES: Final[tuple[str, ...]] = ("home_win", "draw", "away_win")
 """Outcome slots written to every game JSON, in order."""
@@ -735,7 +741,7 @@ def _venue_frames(
 def main(argv: list[str] | None = None) -> None:
     """Write per-game frame JSON files and the depth/slippage summary CSV."""
     parser = argparse.ArgumentParser(
-        description="Extract 5s book frames around kickoff for the 5 kept games (PM vs HL YES)."
+        description="Extract 5s book frames around kickoff for the 11 kept games (PM vs HL YES)."
     )
     parser.add_argument(
         "--out-dir",
