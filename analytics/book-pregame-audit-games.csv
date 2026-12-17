@@ -1,0 +1,23 @@
+event_slug,event_title,game_start_time_utc,n_tokens,n_passing_tokens,max_n_buckets_pre,kept_any_pass
+dfb-lev-rbl-2026-12-02,Bayer 04 Leverkusen vs. RB Leipzig,2026-12-02T17:00:00Z,6,0,0,false
+epl-ast-eve-2026-12-02,Aston Villa FC vs. Everton FC,2026-12-02T20:15:00Z,6,0,0,false
+epl-bre-ars-2026-12-02,Brentford FC vs. Arsenal FC,2026-12-02T20:15:00Z,6,0,0,false
+epl-new-mun-2026-12-02,Newcastle United FC vs. Manchester United FC,2026-12-02T20:15:00Z,6,0,0,false
+lal-get-mad-2026-11-22,Getafe CF vs. Club Atlético de Madrid,2026-11-22T20:00:00Z,6,6,15,true
+sea-ata-int-2026-11-22,Atalanta BC vs. FC Internazionale Milano,2026-11-22T19:45:00Z,6,6,12,true
+ucl-ars-bvb-2026-11-24,Arsenal FC vs. BV Borussia 09 Dortmund,2026-11-24T20:00:00Z,6,0,1,false
+ucl-gal-ast-2026-11-24,Galatasaray SK vs. Aston Villa FC,2026-11-24T17:45:00Z,6,0,1,false
+ucl-mnc-nap-2026-11-24,Manchester City FC vs. SSC Napoli,2026-11-24T20:00:00Z,6,0,1,false
+ucl-psg-rom-2026-11-25,Paris Saint-Germain FC vs. AS Roma,2026-11-25T20:00:00Z,6,0,3,false
+ucl-slp-vil-2026-11-25,SK Slavia Praha vs. Villarreal CF,2026-11-25T17:45:00Z,6,0,5,false
+ucl-spo-mnu-2026-11-25,Sporting CP vs. Manchester United FC,2026-11-25T20:00:00Z,6,0,3,false
+uel-cel1-bou-2026-11-26,RC Celta de Vigo vs. AFC Bournemouth,2026-11-26T17:45:00Z,6,0,3,false
+uel-cry-rso-2026-11-26,Crystal Palace FC vs. Real Sociedad de Fútbol,2026-11-26T20:00:00Z,6,0,2,false
+uel-oly-mil1-2026-11-26,Olympiakós SFP vs. AC Milan,2026-11-26T17:45:00Z,6,0,3,false
+uel-sun-jag-2026-11-26,Sunderland AFC vs. Jagiellonia Białystok,2026-11-26T20:00:00Z,6,0,2,false
+unl-den-nor-2026-11-17,Denmark vs. Norway,2026-11-17T19:45:00Z,6,6,10,true
+unl-esp-eng-2026-11-15,Spain vs. England,2026-11-15T19:45:00Z,6,6,29,true
+unl-geo-hun-2026-11-14,Georgia vs. Hungary,2026-11-14T17:00:00Z,6,0,3,false
+unl-pol-swe-2026-11-17,Poland vs. Sweden,2026-11-17T19:45:00Z,6,6,10,true
+unl-prt-den-2026-11-14,Portugal vs. Denmark,2026-11-14T19:45:00Z,6,0,0,false
+unl-slv-che-2026-11-13,Slovenia vs. Switzerland,2026-11-13T19:45:00Z,6,0,0,false
