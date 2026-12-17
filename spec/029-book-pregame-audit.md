@@ -244,6 +244,9 @@ Part 5 results (2026-12-17, orchestrator integration):
   `book-depth-unl-esp-eng-2026-11-15-home_win.mp4`, button re-enabled, no errors.
   Screenshot `/tmp/opencode/book029-part5-exporting.png`.
 - `ruff format .` + `ruff check .` + `ty check` + `git diff --check` clean.
+- Follow-up (2026-12-17): 1-line calc subtitle under each chart title (spread =
+  held-book snapshot ×100¢, not a 5s average; slippage/depth/liquidity definitions)
+  plus a global frame note: 5s frame = last book at/before t (hold-last).
 
 ## Verification commands (offline-equivalent after Gamma cache)
 

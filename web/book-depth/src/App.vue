@@ -618,6 +618,7 @@ onUnmounted(() => {
         <span class="tick-ko">KO</span>
         <span class="tick-max">+{{ tMax }}</span>
       </div>
+      <div class="frame-note">5s frame = last book at/before t (hold-last) · no interpolation, no averaging</div>
 
       <div v-if="loading" class="status">Loading data/{{ slug }}.json…</div>
       <div v-else-if="error" class="status error" role="alert">{{ error }}</div>
@@ -658,6 +659,7 @@ onUnmounted(() => {
               <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'depth')) ? '▸' : '▾' }}</span>
               <span>Depth map — cumulative size vs price</span>
             </button>
+            <span class="sub">Cum. size outward from best bid/ask · dashed = mid</span>
           </figcaption>
           <canvas
             v-show="!isCollapsed(panelKey(venue.key, 'depth'))"
@@ -679,6 +681,7 @@ onUnmounted(() => {
               <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'slip')) ? '▸' : '▾' }}</span>
               <span>Slippage (cents) — buy solid, sell dashed, by size</span>
             </button>
+            <span class="sub">Walk asks (buy) / bids (sell) for $X · slip vs best · ✕ = insufficient depth</span>
           </figcaption>
           <canvas
             v-show="!isCollapsed(panelKey(venue.key, 'slip'))"
@@ -701,6 +704,7 @@ onUnmounted(() => {
               <span>Depth change since KO (1c bins)</span>
             </button>
             <span class="delta">{{ depthDeltaLabel(venue.key) }}</span>
+            <span class="sub">Bin size now − at KO (t=0) · Δdepth5 = ≤5¢-of-mid total Δ</span>
           </figcaption>
           <canvas
             v-show="!isCollapsed(panelKey(venue.key, 'change'))"
@@ -722,6 +726,7 @@ onUnmounted(() => {
               <span class="chev" aria-hidden="true">{{ isCollapsed(panelKey(venue.key, 'spread')) ? '▸' : '▾' }}</span>
               <span>Spread (cents) — ask − bid, −600…+600s</span>
             </button>
+            <span class="sub">(best ask − best bid)×100¢ of held book at t · not a 5s average</span>
           </figcaption>
           <canvas
             v-show="!isCollapsed(panelKey(venue.key, 'spread'))"
@@ -744,6 +749,7 @@ onUnmounted(() => {
               <span>Liquidity ≤5c of mid — bid/ask size, −600…+600s</span>
             </button>
             <span class="delta">{{ liqLog ? 'log10' : 'linear' }}</span>
+            <span class="sub">Σ sizes priced within mid±5¢ · mid=(bid+ask)/2 · shares</span>
           </figcaption>
           <canvas
             v-show="!isCollapsed(panelKey(venue.key, 'liq'))"
