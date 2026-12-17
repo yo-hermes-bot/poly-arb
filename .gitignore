@@ -39,3 +39,5 @@ wheels/
 # JSON
 *.json
 !opencode.json
+!web/book-depth/*.json
+!web/book-depth/public/data/*.json
