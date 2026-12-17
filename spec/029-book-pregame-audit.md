@@ -39,9 +39,9 @@ of kept/dropped games before any downstream use of the filtered set.
 
 | # | Task | Reviewer criterion | Commit |
 |---|---|---|---|
-| 1 | Per-token bucket timeline from `data/book/venue=polymarket` (subagent) | `book_assets.csv` (132 rows) + `book_buckets.csv`; bucket==5-min floor validation reported | — |
-| 2 | Gamma `gameStartTime` per token (subagent) | `gamma_tokens.csv` 132 rows, raw JSON cached, found/missing + fallback counts, toml-kickoff cross-check | — |
-| 3 | Join, apply D2+D3, write report + script | Per-token + per-game CSVs; checkpoint tables presented to human; STOP | — |
+| 1 | Per-token bucket timeline from `data/book/venue=polymarket` (subagent) | `book_assets.csv` (132 rows) + `book_buckets.csv`; bucket==5-min floor validation reported | `aa6ddba` |
+| 2 | Gamma `gameStartTime` per token (subagent) | `gamma_tokens.csv` 132 rows, raw JSON cached, found/missing + fallback counts, toml-kickoff cross-check | `aa6ddba` |
+| 3 | Join, apply D2+D3, write report + script | Per-token + per-game CSVs; checkpoint tables presented to human; STOP | `aa6ddba` |
 | 4 | Post-checkpoint downstream use of kept games | Blocked on human review of Task 3 | — |
 
 ## Touched files (verified against working tree)
@@ -67,6 +67,17 @@ of kept/dropped games before any downstream use of the filtered set.
 
 - No live trading, signing, or order calls anywhere in this spec.
 - No new tests (`AGENTS.md`); verify via script run + `ruff`/`ty` checklist.
+
+## Results (2026-12-17, checkpoint)
+
+- Tokens/games: 132/132 found on Gamma, 22 games, all KO source=`gameStartTime`.
+- Passing tokens: 30/132 (pre-KO buckets 10-29; failing max 5 — no borderline 6-9).
+- Kept games (5): `unl-esp-eng-2026-11-15` (29), `unl-den-nor-2026-11-17` (10),
+  `unl-pol-swe-2026-11-17` (10), `sea-ata-int-2026-11-22` (12),
+  `lal-get-mad-2026-11-22` (15). All 6/6 tokens pass in each kept game.
+- Dropped: 17 games (see `analytics/book-pregame-audit-games.csv`).
+- Anomalies: none (0 toml kickoff mismatches, 0 token-in-clobTokenIds mismatches).
+- STOPPED at checkpoint pending human review (Task 4 blocked).
 
 ## Verification commands (offline-equivalent after Gamma cache)
 
