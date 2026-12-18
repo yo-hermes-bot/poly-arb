@@ -11,7 +11,7 @@ export const SLIP_COLORS: Record<string, string> = {
 
 const GRID_FALLBACK = '#1e293b';
 const TEXT_FALLBACK = '#94a3b8';
-const CANVAS_FALLBACK = '#0b1220';
+const CANVAS_FALLBACK = '#1a211f';
 const OUTLINE_FALLBACK = '#64748b';
 const BID_COLOR = '#2DD4BF';
 const ASK_COLOR = '#FB7185';
@@ -69,9 +69,11 @@ function readTheme(): Theme {
     const value = styles.getPropertyValue(name).trim();
     return value || fallbackValue;
   };
+  // Grid + axis numbers at 80% opacity (hex alpha CC); series colors stay full.
+  const dim = (hex: string): string => (/^#[0-9a-f]{6}$/i.test(hex) ? `${hex}cc` : hex);
   return {
-    grid: read('--md-grid', fallback.grid),
-    ink: read('--md-ink', fallback.ink),
+    grid: dim(read('--md-grid', fallback.grid)),
+    ink: dim(read('--md-ink', fallback.ink)),
     canvas: read('--md-canvas', fallback.canvas),
     outline: read('--md-outline', fallback.outline),
   };
@@ -185,6 +187,7 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   for (const tick of [0, 0.25, 0.5, 0.75, 1]) {
+    ctx.textAlign = tick === 0 ? 'left' : tick === 1 ? 'right' : 'center';
     ctx.fillStyle = theme.ink;
     ctx.fillText(tick.toFixed(2).replace(/0$/, ''), x(tick), plot.y1 + 5);
     ctx.strokeStyle = theme.grid;
@@ -342,6 +345,7 @@ export function drawSlippage(
     ctx.moveTo(x(tick), plot.y0);
     ctx.lineTo(x(tick), plot.y1);
     ctx.stroke();
+    ctx.textAlign = tick === tMin ? 'left' : tick === tMax ? 'right' : 'center';
     ctx.fillStyle = theme.ink;
     ctx.fillText(tick === 0 ? 'KO' : `${tick}`, x(tick), plot.y1 + 5);
   }
@@ -578,6 +582,7 @@ function drawTimeSeries(
     ctx.moveTo(x(tick), dataPlot.y0);
     ctx.lineTo(x(tick), dataPlot.y1);
     ctx.stroke();
+    ctx.textAlign = tick === tMin ? 'left' : tick === tMax ? 'right' : 'center';
     ctx.fillStyle = theme.ink;
     ctx.fillText(tick === 0 ? 'KO' : `${tick}`, x(tick), plot.y1 + 5);
   }
