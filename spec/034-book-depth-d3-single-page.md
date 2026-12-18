@@ -79,11 +79,11 @@ variables above via `getComputedStyle(host)` with hex fallbacks.
 | 3 | App shell: 1:3:3 no-scroll layout, yoapp theme, USD readouts, no summary/export/collapse (orchestrator) | `App.vue`+`style.css` rewritten; 10 chart hosts (5/venue); col3 labelled Hyperliquid — Outcomes | `8e0bf84` |
 | 4 | Verify offline + browser (subagent B + orchestrator) | `tsc --noEmit` + `npm run build` pass; at 1440×900 and 1280×800: no page scroll (`scrollHeight≤innerHeight`), 10 SVGs painted, depth y-axis shows `$`, 0 console errors | `8e0bf84` (results below) |
 | 5 | Push + PR against `spec/029-book-pregame-audit` (never merge) | PR URL recorded here | PR #22 |
-| 6 | Expansion: this section + ADR 016 (orchestrator) | Mapping tables below + ADR 016 exist; base branch unchanged | — |
-| 7 | Chart palette + chart font in `charts.ts` (subagent A) | `paletteFor` reads `--chart-*`; no `system-ui` left in `charts.ts`; `tsc --noEmit` clean | — |
-| 8 | Theme tokens, dark mode, fonts: `style.css` + `App.vue` toggle + `index.html` font links/FOUC script (orchestrator) | Light/dark `:root`/`.dark` token blocks verbatim; toggle persists; charts redraw on toggle | — |
-| 9 | Verify offline + browser (subagent B) | `tsc` + build pass; at 1440×900 light and dark: no scroll, 10 SVGs, `--chart-1` flips `#14b8a6`→`#2dd4bf`, body font Merriweather, readout/SVG JetBrains Mono, toggle survives reload, 0 console errors | — |
-| 10 | Push to same branch (updates PR #22, never merge to main) | PR #22 head = new tip | — |
+| 6 | Expansion: this section + ADR 016 (orchestrator) | Mapping tables below + ADR 016 exist; base branch unchanged | `1ad3b75` |
+| 7 | Chart palette + chart font in `charts.ts` (subagent A) | `paletteFor` reads `--chart-*`; no `system-ui` left in `charts.ts`; `tsc --noEmit` clean | `01a8367` |
+| 8 | Theme tokens, dark mode, fonts: `style.css` + `App.vue` toggle + `index.html` font links/FOUC script (orchestrator) | Light/dark `:root`/`.dark` token blocks verbatim; toggle persists; charts redraw on toggle | `01a8367` |
+| 9 | Verify offline + browser (subagent B) | `tsc` + build pass; at 1440×900 light and dark: no scroll, 10 SVGs, `--chart-1` flips `#14b8a6`→`#2dd4bf`, body font Merriweather, readout/SVG JetBrains Mono, toggle survives reload, 0 console errors | `01a8367` (results below) |
+| 10 | Push to same branch (updates PR #22, never merge to main) | PR #22 head = new tip | this commit |
 
 ## Expansion (2026-12-18) — chart palette, dark mode, two fonts
 
@@ -124,6 +124,33 @@ hex fallbacks matching the light block; every SVG `font-family` becomes
   errors. Screenshots `/tmp/opencode/book-depth-034*.png`.
 - PR: https://github.com/yo-hermes-bot/poly-arb/pull/22 (base
   `spec/029-book-pregame-audit`, not merged).
+
+## Expansion results (orchestrator, 2026-12-18)
+
+- Subagent A: `charts.ts` — `CHART_FONT` (JetBrains Mono) replaces all 6
+  `system-ui` attrs; `paletteFor` reads `--chart-grid/axis/tick/8` +
+  `--bid/--ask/--spread/--slip-*` aliases with light `--chart-*` hex
+  fallbacks; `tsc` clean (orchestrator re-verified diff + `tsc` + build).
+- Orchestrator: `style.css` light/dark token blocks verbatim + chart
+  aliases + `--font-text/--font-mono`; `App.vue` inline Theme segmented
+  (Light|Dark), `localStorage["book-depth-theme"]` → OS → light, live OS
+  follow until chosen, charts redraw via theme watch; `index.html`
+  Google Fonts (Merriweather 400/700/900, JetBrains Mono 400/600/700) +
+  pre-paint `.dark` script.
+- Subagent B browser (1440×900 + 1280×800): PASS all after one fit fix —
+  first pass found HL readout clipped 50px at 1280×800 (new Theme field);
+  fixed by inlining the Theme row (31px) + readout tightening + ≤850px
+  compaction. Re-verify: 1440×900 frame-note slack +14.9px, 1280×800 HL
+  readout slack +33px, no scroll, 10 SVGs, `--chart-1` flips
+  `#14b8a6`↔`#2dd4bf`, `--color-surface` `#ffffff`↔`#27272a`, depth bid
+  stroke dark `#2dd4bf` / ask `#fb7185`, toggle persists across reload,
+  body = Merriweather, readout/SVG = JetBrains Mono (both `document.fonts`
+  loaded), 0 console errors. Screenshots
+  `/tmp/opencode/book-depth-034-{light,dark}.png`,
+  `/tmp/opencode/book-depth-034-1440x900-light2.png`,
+  `/tmp/opencode/book-depth-034-1280x800-dark2.png`.
+- Checklist: `ruff format .` (164 unchanged), `ruff check . --fix`,
+  `ruff check .`, `ty check`, `git diff --check` — all pass (no Python touched).
 
 ## Touched files (verified against working tree)
 
