@@ -328,7 +328,7 @@ function drawAll(): void {
     const spreadCanvas = canvasEls.value[`${venue.key}-spread`];
     const liqCanvas = canvasEls.value[`${venue.key}-liq`];
     const frame = frameAt(venue.key, tIndex.value);
-    if (depthCanvas) drawDepthMap(depthCanvas, frame);
+    if (depthCanvas) drawDepthMap(depthCanvas, frame, framesFor(venue.key));
     if (slipBuyCanvas) drawSlippage(slipBuyCanvas, framesFor(venue.key), tIndex.value, 'buy');
     if (slipSellCanvas) drawSlippage(slipSellCanvas, framesFor(venue.key), tIndex.value, 'sell');
     if (spreadCanvas) {
@@ -799,6 +799,7 @@ onUnmounted(() => {
               <span class="legend">
                 <span class="legend-item bid"><span class="dot" aria-hidden="true"></span>bid</span>
                 <span class="legend-item ask"><span class="dot" aria-hidden="true"></span>ask</span>
+                <span class="legend-item"><span class="legend-line" style="height: 0; background: transparent; border-top: 3px dashed #859490;" aria-hidden="true"></span>dashed = pre median</span>
               </span>
             </div>
             <button
@@ -906,7 +907,6 @@ onUnmounted(() => {
                 <span class="legend">
                   <span class="legend-item bid"><span class="legend-line bid-line" aria-hidden="true"></span>bid</span>
                   <span class="legend-item ask"><span class="legend-line ask-line" aria-hidden="true"></span>ask</span>
-                  <span class="legend-item"><span class="legend-line" style="height: 0; background: transparent; border-top: 3px dashed #859490;" aria-hidden="true"></span>dashed = pre median</span>
                 </span>
               </div>
               <button
