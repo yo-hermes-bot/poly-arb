@@ -3,23 +3,34 @@ import type { Frame, SlipEntry } from './types';
 export const SLIP_SIZES = ['10', '100', '500', '1000'] as const;
 
 export const SLIP_COLORS: Record<string, string> = {
-  '10': '#60a5fa',
-  '100': '#34d399',
-  '500': '#fbbf24',
-  '1000': '#f472b6',
+  '10': '#38BDF8',
+  '100': '#A78BFA',
+  '500': '#34D399',
+  '1000': '#FBBF24',
 };
 
-const GRID = '#1e293b';
-const TEXT = '#94a3b8';
-const BID_COLOR = '#34d399';
-const ASK_COLOR = '#f87171';
-const FONT = '13px system-ui, sans-serif';
-const FONT_SMALL = '12px system-ui, sans-serif';
+const GRID_FALLBACK = '#1e293b';
+const TEXT_FALLBACK = '#94a3b8';
+const CANVAS_FALLBACK = '#0b1220';
+const OUTLINE_FALLBACK = '#64748b';
+const BID_COLOR = '#2DD4BF';
+const ASK_COLOR = '#FB7185';
+const SPREAD_COLOR = '#FBBF24';
+const FONT = '13px "Source Code Pro", monospace';
+const FONT_SMALL = '12px "Source Code Pro", monospace';
+
+interface Theme {
+  grid: string;
+  ink: string;
+  canvas: string;
+  outline: string;
+}
 
 interface CtxSize {
   ctx: CanvasRenderingContext2D;
   w: number;
   h: number;
+  theme: Theme;
 }
 
 interface Plot {
@@ -29,6 +40,7 @@ interface Plot {
   y1: number;
 }
 
+/** Compact size, e.g. 1234 → "1.2k". */
 export function formatSize(value: number): string {
   const sign = value < 0 ? '-' : '';
   const abs = Math.abs(value);
@@ -37,6 +49,32 @@ export function formatSize(value: number): string {
     return `${sign}${text}k`;
   }
   return `${sign}${Math.round(abs).toString()}`;
+}
+
+/** Compact USD, e.g. 1234 → "$1.2k". */
+export function formatUsd(value: number): string {
+  return `$${formatSize(value)}`;
+}
+
+function readTheme(): Theme {
+  const fallback: Theme = {
+    grid: GRID_FALLBACK,
+    ink: TEXT_FALLBACK,
+    canvas: CANVAS_FALLBACK,
+    outline: OUTLINE_FALLBACK,
+  };
+  if (typeof document === 'undefined') return fallback;
+  const styles = getComputedStyle(document.documentElement);
+  const read = (name: string, fallbackValue: string): string => {
+    const value = styles.getPropertyValue(name).trim();
+    return value || fallbackValue;
+  };
+  return {
+    grid: read('--md-grid', fallback.grid),
+    ink: read('--md-ink', fallback.ink),
+    canvas: read('--md-canvas', fallback.canvas),
+    outline: read('--md-outline', fallback.outline),
+  };
 }
 
 function prep(canvas: HTMLCanvasElement): CtxSize | null {
@@ -54,12 +92,18 @@ function prep(canvas: HTMLCanvasElement): CtxSize | null {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, rect.width, rect.height);
   ctx.font = FONT;
-  return { ctx, w: rect.width, h: rect.height };
+  return { ctx, w: rect.width, h: rect.height, theme: readTheme() };
 }
 
-function drawEmpty(ctx: CanvasRenderingContext2D, w: number, h: number, label = 'no book'): void {
+function drawEmpty(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  theme: Theme,
+  label = 'no book',
+): void {
   ctx.font = FONT;
-  ctx.fillStyle = TEXT;
+  ctx.fillStyle = theme.ink;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, w / 2, h / 2);
@@ -96,14 +140,14 @@ function drawX(
   ctx.stroke();
 }
 
-/** Depth map: price 0..1 on x, cumulative size from best bid/ask on y. */
+/** Depth map in USD: price 0..1 on x, cumulative price×size from best bid/ask on y. */
 export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): void {
   const prepared = prep(canvas);
   if (!prepared) return;
-  const { ctx, w, h } = prepared;
+  const { ctx, w, h, theme } = prepared;
 
   if (!frame || (frame.bids.length === 0 && frame.asks.length === 0)) {
-    drawEmpty(ctx, w, h);
+    drawEmpty(ctx, w, h, theme);
     return;
   }
 
@@ -114,8 +158,8 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
 
   const asks = [...frame.asks].sort((a, b) => a[0] - b[0]);
   const bids = [...frame.bids].sort((a, b) => b[0] - a[0]);
-  const askTotal = asks.reduce((sum, [, size]) => sum + size, 0);
-  const bidTotal = bids.reduce((sum, [, size]) => sum + size, 0);
+  const askTotal = asks.reduce((sum, [price, size]) => sum + price * size, 0);
+  const bidTotal = bids.reduce((sum, [price, size]) => sum + price * size, 0);
   const ymax = Math.max(askTotal, bidTotal, 1);
 
   const x = (price: number): number => plot.x0 + clipPrice(price) * plotW;
@@ -125,25 +169,25 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
   ctx.font = FONT_SMALL;
   for (const frac of [0, 0.25, 0.5, 0.75, 1]) {
     const gy = y(ymax * frac);
-    ctx.strokeStyle = GRID;
+    ctx.strokeStyle = theme.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(plot.x0, gy);
     ctx.lineTo(plot.x1, gy);
     ctx.stroke();
-    ctx.fillStyle = TEXT;
+    ctx.fillStyle = theme.ink;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    ctx.fillText(formatSize(ymax * frac), plot.x0 - 5, gy);
+    ctx.fillText(formatUsd(ymax * frac), plot.x0 - 5, gy);
   }
 
   // X ticks at 0, .25, .5, .75, 1.
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   for (const tick of [0, 0.25, 0.5, 0.75, 1]) {
-    ctx.fillStyle = TEXT;
+    ctx.fillStyle = theme.ink;
     ctx.fillText(tick.toFixed(2).replace(/0$/, ''), x(tick), plot.y1 + 5);
-    ctx.strokeStyle = GRID;
+    ctx.strokeStyle = theme.grid;
     ctx.beginPath();
     ctx.moveTo(x(tick), plot.y0);
     ctx.lineTo(x(tick), plot.y1);
@@ -164,7 +208,7 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
     const points: Array<[number, number]> = [[levels[0][0], 0]];
     let cum = 0;
     for (const [price, size] of levels) {
-      cum += size;
+      cum += price * size;
       points.push([price, cum]);
     }
     ctx.beginPath();
@@ -196,7 +240,7 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
 
   // Mid line.
   if (frame.mid !== null) {
-    ctx.strokeStyle = '#e2e8f0';
+    ctx.strokeStyle = SPREAD_COLOR;
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
@@ -206,56 +250,49 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
     ctx.setLineDash([]);
   }
 
-  ctx.font = FONT_SMALL;
-  ctx.textBaseline = 'top';
-  ctx.textAlign = 'right';
-  ctx.fillStyle = ASK_COLOR;
-  ctx.fillText('ask →', plot.x1, plot.y0 + 1);
-  ctx.textAlign = 'left';
-  ctx.fillStyle = BID_COLOR;
-  ctx.fillText('← bid', plot.x0 + 1, plot.y0 + 1);
-  ctx.fillStyle = TEXT;
+  ctx.fillStyle = theme.ink;
   ctx.textAlign = 'left';
 }
 
-/** Slippage over time up to the current frame; y scale from current frame only. */
+/** Slippage (cents) for one side over time up to the current frame; y scale from current frame only. */
 export function drawSlippage(
   canvas: HTMLCanvasElement,
   frames: Frame[],
   uptoIndex: number,
+  side: 'buy' | 'sell',
 ): void {
   const prepared = prep(canvas);
   if (!prepared) return;
-  const { ctx, w, h } = prepared;
+  const { ctx, w, h, theme } = prepared;
 
   const current: Frame | null = frames[uptoIndex] ?? null;
   if (!current || frames.length === 0) {
-    drawEmpty(ctx, w, h);
+    drawEmpty(ctx, w, h, theme);
     return;
   }
 
-  // Y domain from current frame across all 8 series, min 1c.
+  // Y domain from current frame for the chosen side only, min 1c.
   let maxCents = 1;
   let minCents = 0;
   for (const size of SLIP_SIZES) {
-    for (const side of ['buy', 'sell'] as const) {
-      const cents = slipCents(current.slip?.[side]?.[size], side, current.mid);
-      if (cents !== null) {
-        if (cents > maxCents) maxCents = cents;
-        if (cents < minCents) minCents = cents;
-      }
+    const cents = slipCents(current.slip?.[side]?.[size], side, current.mid);
+    if (cents !== null) {
+      if (cents > maxCents) maxCents = cents;
+      if (cents < minCents) minCents = cents;
     }
   }
   if (maxCents <= 0) maxCents = 1;
 
   const hasAny =
-    current.bids.length > 0 || current.asks.length > 0 || maxCents > 1 || minCents < 0;
+    (side === 'buy' ? current.asks.length > 0 : current.bids.length > 0) ||
+    maxCents > 1 ||
+    minCents < 0;
   if (!hasAny) {
-    drawEmpty(ctx, w, h);
+    drawEmpty(ctx, w, h, theme);
     return;
   }
 
-  const plot: Plot = { x0: 54, y0: 30, x1: w - 10, y1: h - 24 };
+  const plot: Plot = { x0: 54, y0: 12, x1: w - 10, y1: h - 24 };
   const plotW = plot.x1 - plot.x0;
   const plotH = plot.y1 - plot.y0;
   if (plotW <= 0 || plotH <= 0) return;
@@ -268,32 +305,6 @@ export function drawSlippage(
   const y = (cents: number): number => plot.y1 - ((cents - minCents) / range) * plotH;
   const yBottom = y(minCents);
 
-  // Legend: 4 sizes x 2 rows (buy solid, sell dashed).
-  ctx.font = FONT_SMALL;
-  ctx.textBaseline = 'middle';
-  const colW = plotW / SLIP_SIZES.length;
-  SLIP_SIZES.forEach((size, i) => {
-    const lx = plot.x0 + i * colW;
-    const color = SLIP_COLORS[size] ?? '#e2e8f0';
-    const sides = [
-      { side: 'buy' as const, ly: 7 },
-      { side: 'sell' as const, ly: 18 },
-    ];
-    for (const { side, ly } of sides) {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.6;
-      ctx.setLineDash(side === 'sell' ? [4, 3] : []);
-      ctx.beginPath();
-      ctx.moveTo(lx, ly);
-      ctx.lineTo(lx + 16, ly);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = TEXT;
-      ctx.textAlign = 'left';
-      ctx.fillText(`$${size}`, lx + 20, ly + 0.5);
-    }
-  });
-
   // Grid: y at min, quarters, max; verticals at tMin, 0, tMax.
   ctx.font = FONT_SMALL;
   for (const cents of [
@@ -304,19 +315,19 @@ export function drawSlippage(
     maxCents,
   ]) {
     const gy = y(cents);
-    ctx.strokeStyle = GRID;
+    ctx.strokeStyle = theme.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(plot.x0, gy);
     ctx.lineTo(plot.x1, gy);
     ctx.stroke();
-    ctx.fillStyle = TEXT;
+    ctx.fillStyle = theme.ink;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.fillText(`${cents.toFixed(1)}c`, plot.x0 - 5, gy);
   }
   if (minCents < 0) {
-    ctx.strokeStyle = TEXT;
+    ctx.strokeStyle = theme.ink;
     ctx.beginPath();
     ctx.moveTo(plot.x0, y(0));
     ctx.lineTo(plot.x1, y(0));
@@ -326,12 +337,12 @@ export function drawSlippage(
   ctx.textBaseline = 'top';
   for (const tick of [tMin, 0, tMax]) {
     if (tick < tMin || tick > tMax) continue;
-    ctx.strokeStyle = GRID;
+    ctx.strokeStyle = theme.grid;
     ctx.beginPath();
     ctx.moveTo(x(tick), plot.y0);
     ctx.lineTo(x(tick), plot.y1);
     ctx.stroke();
-    ctx.fillStyle = TEXT;
+    ctx.fillStyle = theme.ink;
     ctx.fillText(tick === 0 ? 'KO' : `${tick}`, x(tick), plot.y1 + 5);
   }
 
@@ -344,49 +355,45 @@ export function drawSlippage(
 
   for (const size of SLIP_SIZES) {
     const color = SLIP_COLORS[size] ?? '#e2e8f0';
-    for (const side of ['buy', 'sell'] as const) {
-      ctx.strokeStyle = color;
-      ctx.fillStyle = color;
-      ctx.lineWidth = 1.4;
-      ctx.setLineDash(side === 'sell' ? [5, 3] : []);
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 1.4;
 
-      let penDown = false;
+    let penDown = false;
+    ctx.beginPath();
+    for (let i = 0; i <= lastIndex; i += 1) {
+      const frame = frames[i];
+      const entry = frame.slip?.[side]?.[size];
+      const cents = slipCents(entry, side, frame.mid);
+      if (entry && !entry.ok) {
+        // X marker at partial slip value if present, else at bottom.
+        const yPos = cents !== null ? y(Math.max(minCents, Math.min(maxCents, cents))) : yBottom;
+        drawX(ctx, x(frame.t), yPos, color);
+        penDown = false;
+        continue;
+      }
+      if (cents === null) {
+        penDown = false;
+        continue;
+      }
+      const px = x(frame.t);
+      const py = y(Math.max(minCents, Math.min(maxCents, cents)));
+      if (!penDown) {
+        ctx.moveTo(px, py);
+        penDown = true;
+      } else {
+        ctx.lineTo(px, py);
+      }
+    }
+    ctx.stroke();
+
+    // Current point dot.
+    const curEntry = current.slip?.[side]?.[size];
+    const curCents = slipCents(curEntry, side, current.mid);
+    if (curEntry?.ok && curCents !== null) {
       ctx.beginPath();
-      for (let i = 0; i <= lastIndex; i += 1) {
-        const frame = frames[i];
-        const entry = frame.slip?.[side]?.[size];
-        const cents = slipCents(entry, side, frame.mid);
-        if (entry && !entry.ok) {
-          // X marker at partial slip value if present, else at bottom.
-          const yPos = cents !== null ? y(Math.max(minCents, Math.min(maxCents, cents))) : yBottom;
-          drawX(ctx, x(frame.t), yPos, color);
-          penDown = false;
-          continue;
-        }
-        if (cents === null) {
-          penDown = false;
-          continue;
-        }
-        const px = x(frame.t);
-        const py = y(Math.max(minCents, Math.min(maxCents, cents)));
-        if (!penDown) {
-          ctx.moveTo(px, py);
-          penDown = true;
-        } else {
-          ctx.lineTo(px, py);
-        }
-      }
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Current point dot.
-      const curEntry = current.slip?.[side]?.[size];
-      const curCents = slipCents(curEntry, side, current.mid);
-      if (curEntry?.ok && curCents !== null) {
-        ctx.beginPath();
-        ctx.arc(x(current.t), y(Math.max(minCents, Math.min(maxCents, curCents))), 2.6, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.arc(x(current.t), y(Math.max(minCents, Math.min(maxCents, curCents))), 2.6, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
   ctx.restore();
@@ -405,16 +412,16 @@ export interface Liquidity5c {
   ask: number;
 }
 
-/** Size within 5c of mid per side; null when mid is missing. */
+/** USD (price×size) within 5c of mid per side; null when mid is missing. */
 export function liquidityWithin5c(frame: Frame): Liquidity5c | null {
   if (frame.mid === null) return null;
   let bid = 0;
   for (const [price, size] of frame.bids) {
-    if (price >= frame.mid - 0.05) bid += size;
+    if (price >= frame.mid - 0.05) bid += price * size;
   }
   let ask = 0;
   for (const [price, size] of frame.asks) {
-    if (price <= frame.mid + 0.05) ask += size;
+    if (price <= frame.mid + 0.05) ask += price * size;
   }
   return { bid, ask };
 }
@@ -430,16 +437,17 @@ function drawCutoffStrip(
   plot: Plot,
   stripH: number,
   label: string,
+  theme: Theme,
 ): void {
-  ctx.fillStyle = '#0b1220';
+  ctx.fillStyle = theme.canvas;
   ctx.fillRect(plot.x0, plot.y0, plot.x1 - plot.x0, stripH);
-  ctx.fillStyle = '#64748b';
+  ctx.fillStyle = theme.outline;
   for (let dy = plot.y0 + 4; dy < plot.y0 + stripH; dy += 7) {
     for (let dx = plot.x0 + 2; dx < plot.x1; dx += 8) {
       ctx.fillRect(dx, dy, 1.5, 1.5);
     }
   }
-  ctx.strokeStyle = '#94a3b8';
+  ctx.strokeStyle = theme.ink;
   ctx.lineWidth = 1;
   ctx.setLineDash([2, 3]);
   ctx.beginPath();
@@ -449,9 +457,9 @@ function drawCutoffStrip(
   ctx.setLineDash([]);
   ctx.font = FONT_SMALL;
   const textW = ctx.measureText(label).width;
-  ctx.fillStyle = '#0b1220';
+  ctx.fillStyle = theme.canvas;
   ctx.fillRect(plot.x1 - 6 - textW - 6, plot.y0 + 1, textW + 12, stripH - 2);
-  ctx.fillStyle = '#94a3b8';
+  ctx.fillStyle = theme.ink;
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, plot.x1 - 6, plot.y0 + stripH / 2);
@@ -469,16 +477,16 @@ function drawTimeSeries(
 ): void {
   const prepared = prep(canvas);
   if (!prepared) return;
-  const { ctx, w, h } = prepared;
+  const { ctx, w, h, theme } = prepared;
 
   if (frames.length === 0) {
-    drawEmpty(ctx, w, h);
+    drawEmpty(ctx, w, h, theme);
     return;
   }
 
   const plot: Plot = {
     x0: 60,
-    y0: seriesDefs.length > 1 ? 24 : 12,
+    y0: 12,
     x1: w - 10,
     y1: h - 24,
   };
@@ -505,9 +513,9 @@ function drawTimeSeries(
   }
   if (!Number.isFinite(maxVal)) {
     if (cutoffLabel !== null) {
-      drawCutoffStrip(ctx, plot, stripH, cutoffLabel);
+      drawCutoffStrip(ctx, plot, stripH, cutoffLabel, theme);
     }
-    drawEmpty(ctx, w, h);
+    drawEmpty(ctx, w, h, theme);
     return;
   }
   const lo = logScale || minVal >= 0 ? 0 : minVal;
@@ -525,25 +533,6 @@ function drawTimeSeries(
     return plot.y1 - ((value - lo) / (hi - lo || 1)) * dataPlotH;
   };
 
-  // Legend for multi-series panels.
-  if (seriesDefs.length > 1) {
-    ctx.font = FONT_SMALL;
-    ctx.textBaseline = 'middle';
-    seriesDefs.forEach((def, i) => {
-      const lx = plot.x0 + i * 72;
-      const ly = 8;
-      ctx.strokeStyle = def.color;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(lx, ly);
-      ctx.lineTo(lx + 16, ly);
-      ctx.stroke();
-      ctx.fillStyle = TEXT;
-      ctx.textAlign = 'left';
-      ctx.fillText(def.label, lx + 20, ly + 0.5);
-    });
-  }
-
   // Y grid.
   ctx.font = FONT_SMALL;
   let yTicks: number[];
@@ -559,19 +548,19 @@ function drawTimeSeries(
   }
   for (const tick of yTicks) {
     const gy = yFor(tick);
-    ctx.strokeStyle = GRID;
+    ctx.strokeStyle = theme.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(plot.x0, gy);
     ctx.lineTo(plot.x1, gy);
     ctx.stroke();
-    ctx.fillStyle = TEXT;
+    ctx.fillStyle = theme.ink;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.fillText(formatY(tick), plot.x0 - 5, gy);
   }
   if (!logScale && lo < 0) {
-    ctx.strokeStyle = TEXT;
+    ctx.strokeStyle = theme.ink;
     ctx.beginPath();
     ctx.moveTo(plot.x0, yFor(0));
     ctx.lineTo(plot.x1, yFor(0));
@@ -583,13 +572,13 @@ function drawTimeSeries(
   ctx.textBaseline = 'top';
   for (const tick of [tMin, 0, tMax]) {
     if (tick < tMin || tick > tMax) continue;
-    ctx.strokeStyle = GRID;
+    ctx.strokeStyle = theme.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(x(tick), dataPlot.y0);
     ctx.lineTo(x(tick), dataPlot.y1);
     ctx.stroke();
-    ctx.fillStyle = TEXT;
+    ctx.fillStyle = theme.ink;
     ctx.fillText(tick === 0 ? 'KO' : `${tick}`, x(tick), plot.y1 + 5);
   }
 
@@ -624,7 +613,7 @@ function drawTimeSeries(
   ctx.restore();
   ctx.setLineDash([]);
   if (cutoffLabel !== null) {
-    drawCutoffStrip(ctx, plot, stripH, cutoffLabel);
+    drawCutoffStrip(ctx, plot, stripH, cutoffLabel, theme);
   }
   ctx.textAlign = 'left';
 }
@@ -652,14 +641,14 @@ export function drawSpread(
     canvas,
     frames,
     uptoIndex,
-    [{ values, color: '#fbbf24', label: 'spread' }],
+    [{ values, color: SPREAD_COLOR, label: 'spread' }],
     false,
     (value) => `${value.toFixed(1)}c`,
     cutoffLabel,
   );
 }
 
-/** Liquidity ≤5c of mid (bid/ask shares) walk over frames 0…uptoIndex; optional log10 y. */
+/** Liquidity in USD ≤5c of mid (bid/ask) walk over frames 0…uptoIndex; optional log10 y. */
 export function drawLiquidity(
   canvas: HTMLCanvasElement,
   frames: Frame[],
@@ -684,6 +673,6 @@ export function drawLiquidity(
       },
     ],
     logScale,
-    formatSize,
+    formatUsd,
   );
 }

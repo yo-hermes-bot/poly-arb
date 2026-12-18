@@ -1,3 +1,4 @@
+import { SLIP_COLORS, SLIP_SIZES } from './draw';
 import type { VenueKey } from './types';
 
 export const EXPORT_WIDTH = 1080;
@@ -29,16 +30,17 @@ const COLUMN_WIDTH = 522;
 const HEADER_HEIGHT = 84;
 const VENUE_HEADER_HEIGHT = 72;
 const PANEL_GAP = 8;
-const PANEL_LABEL_BAND = 28;
+const PANEL_LABEL_BAND = 50;
 const PANEL_BOTTOM_PAD = 6;
 const TITLE_MAX_WIDTH = 705;
 const FONT_FAMILY = 'system-ui, sans-serif';
 
 const PANELS: ReadonlyArray<{ key: string; label: string }> = [
   { key: 'depth', label: 'Depth map' },
-  { key: 'slip', label: 'Slippage (cents)' },
+  { key: 'slip-buy', label: 'Slippage — buy (cents)' },
+  { key: 'slip-sell', label: 'Slippage — sell (cents)' },
   { key: 'spread', label: 'Spread (cents)' },
-  { key: 'liq', label: 'Liquidity ≤5c of mid' },
+  { key: 'liq', label: 'Liquidity ≤5c of mid (USD)' },
 ];
 
 /** Size the export canvas 1080 wide with height fitting the source chart aspect exactly. */
@@ -79,25 +81,25 @@ export function drawComposite(
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = '#0E1513';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.textBaseline = 'top';
 
   // Header strip.
   ctx.textAlign = 'left';
   ctx.font = `bold 30px ${FONT_FAMILY}`;
-  ctx.fillStyle = '#f1f5f9';
+  ctx.fillStyle = '#DDE4E1';
   ctx.fillText(truncateToWidth(ctx, meta.title, TITLE_MAX_WIDTH), MARGIN, MARGIN);
   ctx.font = `18px ${FONT_FAMILY}`;
-  ctx.fillStyle = '#94a3b8';
+  ctx.fillStyle = '#859490';
   ctx.fillText(meta.subtitle, MARGIN, MARGIN + 39);
 
   ctx.textAlign = 'right';
   ctx.font = `bold 27px ${FONT_FAMILY}`;
-  ctx.fillStyle = '#e2e8f0';
+  ctx.fillStyle = '#DDE4E1';
   ctx.fillText(meta.clock, canvas.width - MARGIN, MARGIN);
   ctx.font = `18px ${FONT_FAMILY}`;
-  ctx.fillStyle = '#94a3b8';
+  ctx.fillStyle = '#859490';
   ctx.fillText(meta.wallClock, canvas.width - MARGIN, MARGIN + 36);
   ctx.textAlign = 'left';
 
@@ -106,12 +108,12 @@ export function drawComposite(
   meta.venues.forEach((venue: VenueMeta, venueIndex: number): void => {
     const x = MARGIN + venueIndex * (COLUMN_WIDTH + COLUMN_GAP);
     ctx.font = `bold 20px ${FONT_FAMILY}`;
-    ctx.fillStyle = '#f1f5f9';
+    ctx.fillStyle = '#DDE4E1';
     ctx.fillText(`${venue.short} — ${venue.label} · ${meta.outcomeLabel}`, x, venueTop);
     ctx.font = `17px ${FONT_FAMILY}`;
-    ctx.fillStyle = '#cbd5e1';
+    ctx.fillStyle = '#A0D0C6';
     ctx.fillText(venue.lines[0], x, venueTop + 27);
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = '#859490';
     ctx.fillText(venue.lines[1], x, venueTop + 51);
   });
 
@@ -125,17 +127,49 @@ export function drawComposite(
     PANELS.forEach((panel: { key: string; label: string }, panelIndex: number): void => {
       const y = panelsTop + panelIndex * (panelHeight + PANEL_GAP);
 
-      ctx.fillStyle = '#0b1220';
+      ctx.fillStyle = '#161D1B';
       ctx.fillRect(x, y, COLUMN_WIDTH, panelHeight);
-      ctx.strokeStyle = '#1e293b';
+      ctx.strokeStyle = '#252B2A';
       ctx.lineWidth = 1;
       ctx.strokeRect(x, y, COLUMN_WIDTH, panelHeight);
 
       ctx.font = `17px ${FONT_FAMILY}`;
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = '#859490';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillText(panel.label, x + 8, y + 6);
+
+      // Legend row (page legends live in HTML; canvas bitmaps carry none).
+      const legendY = y + 30;
+      const legendItems: Array<{ color: string; label: string }> =
+        panel.key === 'slip-buy' || panel.key === 'slip-sell'
+          ? SLIP_SIZES.map((size) => ({
+              color: SLIP_COLORS[size] ?? '#DDE4E1',
+              label: `$${size}`,
+            }))
+          : panel.key === 'liq'
+            ? [
+                { color: '#2DD4BF', label: 'bid ≤5c' },
+                { color: '#FB7185', label: 'ask ≤5c' },
+              ]
+            : panel.key === 'depth'
+              ? [
+                  { color: '#2DD4BF', label: 'bid' },
+                  { color: '#FB7185', label: 'ask' },
+                ]
+              : [];
+      legendItems.forEach((item, i) => {
+        const lx = x + 8 + i * 118;
+        ctx.strokeStyle = item.color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(lx, legendY + 8);
+        ctx.lineTo(lx + 20, legendY + 8);
+        ctx.stroke();
+        ctx.fillStyle = '#859490';
+        ctx.textAlign = 'left';
+        ctx.fillText(item.label, lx + 25, legendY);
+      });
 
       const source = sources[`${venue.key}-${panel.key}`] ?? null;
       if (source && source.width > 0 && source.height > 0) {
@@ -151,7 +185,7 @@ export function drawComposite(
         ctx.drawImage(source, drawX, drawY, drawW, drawH);
       } else {
         ctx.font = `17px ${FONT_FAMILY}`;
-        ctx.fillStyle = '#94a3b8';
+        ctx.fillStyle = '#859490';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('no book', x + COLUMN_WIDTH / 2, y + panelHeight / 2);
