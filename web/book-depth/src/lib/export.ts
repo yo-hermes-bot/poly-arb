@@ -37,8 +37,8 @@ const FONT_FAMILY = 'system-ui, sans-serif';
 
 const PANELS: ReadonlyArray<{ key: string; label: string }> = [
   { key: 'depth', label: 'Depth map' },
-  { key: 'slip-buy', label: 'Slippage — buy (cents)' },
-  { key: 'slip-sell', label: 'Slippage — sell (cents)' },
+  { key: 'slip-buy', label: 'Slippage — buy (cents) · x = sec rel. KO' },
+  { key: 'slip-sell', label: 'Slippage — sell (cents) · x = sec rel. KO' },
   { key: 'spread', label: 'Spread (cents)' },
   { key: 'liq', label: 'Liquidity ≤5c of mid (USD)' },
 ];

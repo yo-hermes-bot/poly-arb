@@ -847,7 +847,7 @@ onUnmounted(() => {
             <figcaption class="panel-head">
               <div class="panel-title">
                 <h3 class="text-title-sm">{{ slip.label }}</h3>
-                <span class="caption">cents by size</span>
+                <span class="caption">cents by size · x = sec rel. KO</span>
               </div>
               <button
                 type="button"
