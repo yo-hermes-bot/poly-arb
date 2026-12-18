@@ -1,31 +1,90 @@
-/* Book depth - single-page dashboard. Chrome colours: yoapp theme.css light tokens (spec 034, ADR 015). */
+/* Book depth - single-page dashboard. Chrome + chart tokens: spec 034 expansion, ADR 016. */
 :root {
-  --color-surface: #fafafa;
+  color-scheme: light;
+  --color-surface: #ffffff;
   --color-surface-raised: #ffffff;
-  --color-surface-sunken: #f4f4f5;
-  --color-surface-hover: #f4f4f5;
-  --color-ink-strong: #09090b;
-  --color-ink: #18181b;
-  --color-ink-muted: #52525b;
-  --color-ink-faint: #68686f;
-  --color-line: #e4e4e7;
-  --color-line-strong: #d4d4d8;
-  --color-accent: #0f766e;
-  --color-accent-bright: #0d9486;
+  --color-surface-sunken: #f3f4f6;
+  --color-surface-hover: #f3f4f6;
+  --color-control: #ffffff;
+  --color-ink: #000000;
+  --color-ink-strong: #000000;
+  --color-ink-muted: #374151;
+  --color-ink-faint: #6b7280;
+  --color-ink-faintest: #9ca3af;
+  --color-line: #e5e7eb;
+  --color-line-strong: #d1d5db;
+  --color-accent: #14b8a6;
+  --color-accent-bright: #14b8a6;
   --color-accent-soft: #ccfbf1;
   --color-accent-soft-ink: #0f766e;
   --color-on-accent: #ffffff;
-  --color-control: #ffffff;
   --color-warning: #eab308;
-  /* Chart series extensions (not yoapp tokens; see ADR 015): */
-  --bid: #0f766e;
-  --ask: #b3372f;
-  --spread: #a16207;
-  --slip-10: #0d9486;
-  --slip-100: #0f766e;
-  --slip-500: #134e4a;
-  --slip-1000: #09090b;
+  /* Chart palette (verbatim; dark block below brightens for zinc-900 surfaces): */
+  --chart-1: #14b8a6;
+  --chart-2: #f59e0b;
+  --chart-3: #38bdf8;
+  --chart-4: #f43f5e;
+  --chart-5: #a78bfa;
+  --chart-6: #84cc16;
+  --chart-7: #fb923c;
+  --chart-8: #94a3b8;
+  --chart-grid: #e5e7eb;
+  --chart-axis: #d1d5db;
+  --chart-tick: #6b7280;
+  /* Chart series aliases (see ADR 016): */
+  --bid: var(--chart-1);
+  --spread: var(--chart-2);
+  --ask: var(--chart-4);
+  --slip-10: var(--chart-3);
+  --slip-100: var(--chart-5);
+  --slip-500: var(--chart-6);
+  --slip-1000: var(--chart-7);
+  --mid-line: var(--chart-8);
+  --font-text: 'Merriweather', Georgia, 'Times New Roman', serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   --radius: 8px;
+}
+
+.dark {
+  color-scheme: dark;
+  --color-surface: #27272a;
+  --color-surface-raised: #18181b;
+  --color-surface-sunken: #18181b;
+  --color-surface-hover: #3f3f46;
+  --color-control: #3f3f46;
+  --color-ink: #e8e5ef;
+  --color-ink-strong: #f1eef7;
+  --color-ink-muted: #d4d4d8;
+  --color-ink-faint: #a1a1aa;
+  --color-ink-faintest: #71717a;
+  --color-line: #3f3f46;
+  --color-line-strong: #52525b;
+  --color-accent: #2dd4bf;
+  --color-accent-bright: #5eead4;
+  --color-accent-soft: #3f3f46;
+  --color-accent-soft-ink: #5eead4;
+  --color-on-accent: #18181b;
+  --color-warning: #fde047;
+  --chart-1: #2dd4bf;
+  --chart-2: #fbbf24;
+  --chart-3: #7dd3fc;
+  --chart-4: #fb7185;
+  --chart-5: #c4b5fd;
+  --chart-6: #a3e635;
+  --chart-7: #fdba74;
+  --chart-8: #cbd5e1;
+  --chart-grid: #3f3f46;
+  --chart-axis: #52525b;
+  --chart-tick: #a1a1aa;
+  /* Aliases repeated so series resolve against the dark palette above: */
+  --bid: var(--chart-1);
+  --spread: var(--chart-2);
+  --ask: var(--chart-4);
+  --slip-10: var(--chart-3);
+  --slip-100: var(--chart-5);
+  --slip-500: var(--chart-6);
+  --slip-1000: var(--chart-7);
+  --mid-line: var(--chart-8);
 }
 
 * {
@@ -42,8 +101,7 @@ body {
   margin: 0;
   background: var(--color-surface);
   color: var(--color-ink);
-  font-family:
-    system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font-text);
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -90,6 +148,7 @@ body {
 }
 
 .game-sub {
+  font-family: var(--font-mono);
   font-size: 12px;
   color: var(--color-ink-muted);
   font-variant-numeric: tabular-nums;
@@ -110,6 +169,10 @@ body {
   align-items: center;
   gap: 6px;
   font-weight: 500;
+}
+
+.field.inline .segmented {
+  flex: 1;
 }
 
 .field-label {
@@ -202,6 +265,7 @@ button.play:hover {
 }
 
 .scrubber .t-label {
+  font-family: var(--font-mono);
   font-size: 15px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
@@ -209,6 +273,7 @@ button.play:hover {
 }
 
 .scrubber .wall {
+  font-family: var(--font-mono);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--color-ink-muted);
@@ -221,6 +286,7 @@ input[type='range'] {
 }
 
 .tick-row {
+  font-family: var(--font-mono);
   display: flex;
   justify-content: space-between;
   font-size: 11px;
@@ -267,7 +333,7 @@ input[type='range'] {
 
 .readout-block {
   border-top: 1px solid var(--color-line);
-  padding-top: 8px;
+  padding-top: 6px;
 }
 
 .readout-block h2 {
@@ -280,7 +346,7 @@ input[type='range'] {
 dl.readout {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px 10px;
+  gap: 4px 10px;
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -299,6 +365,7 @@ dl.readout dt {
 }
 
 dl.readout dd {
+  font-family: var(--font-mono);
   margin: 0;
   font-size: 13px;
   font-weight: 600;
@@ -345,6 +412,7 @@ dl.readout dd {
 }
 
 .venue-head .venue-mid {
+  font-family: var(--font-mono);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--color-ink-muted);
@@ -392,6 +460,7 @@ figure.panel figcaption {
 }
 
 .panel-unit {
+  font-family: var(--font-mono);
   font-weight: 600;
   color: var(--color-accent-soft-ink);
 }
@@ -405,6 +474,7 @@ figure.panel figcaption {
 }
 
 .chart-host {
+  font-family: var(--font-mono);
   flex: 1;
   min-height: 0;
   width: 100%;
@@ -444,8 +514,28 @@ figure.panel figcaption {
 
 @media (max-height: 850px) and (min-width: 901px) {
   .col-info {
-    gap: 7px;
+    gap: 5px;
     padding: 10px;
+  }
+
+  .segmented button {
+    padding: 4px 4px;
+  }
+
+  .readout-block {
+    padding-top: 4px;
+  }
+
+  .readout-block h2 {
+    margin: 0 0 3px;
+  }
+
+  dl.readout {
+    gap: 2px 10px;
+  }
+
+  .toggles {
+    gap: 3px;
   }
 
   .game-title {

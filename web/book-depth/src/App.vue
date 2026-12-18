@@ -44,6 +44,15 @@ const VENUES: Array<{ key: VenueKey; short: string; label: string }> = [
 
 const SPEEDS = [0.5, 1, 2, 4, 10, 20, 50, 100];
 
+type Theme = 'light' | 'dark';
+
+const THEMES: Array<{ key: Theme; label: string }> = [
+  { key: 'light', label: 'Light' },
+  { key: 'dark', label: 'Dark' },
+];
+
+const THEME_KEY = 'book-depth-theme';
+
 const slug = ref<string>(GAMES[0].slug);
 const outcome = ref<Outcome>('home_win');
 const tIndex = ref<number>(120);
@@ -54,6 +63,41 @@ const spreadCap10 = ref<boolean>(false);
 const game = ref<GameData | null>(null);
 const loading = ref<boolean>(false);
 const error = ref<string>('');
+const theme = ref<Theme>(
+  document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+);
+
+function storedTheme(): Theme | null {
+  try {
+    const value = localStorage.getItem(THEME_KEY);
+    return value === 'dark' || value === 'light' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function applyTheme(next: Theme, persist: boolean): void {
+  theme.value = next;
+  document.documentElement.classList.toggle('dark', next === 'dark');
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_KEY, next);
+    } catch {
+      /* storage unavailable (private mode); class still applies */
+    }
+  }
+}
+
+function setTheme(next: Theme): void {
+  if (next !== theme.value) applyTheme(next, true);
+}
+
+let colorSchemeQuery: MediaQueryList | null = null;
+
+function onColorSchemeChange(event: MediaQueryListEvent): void {
+  if (storedTheme() !== null) return;
+  applyTheme(event.matches ? 'dark' : 'light', false);
+}
 
 const chartHosts = ref<Record<string, HTMLElement | null>>({});
 
@@ -250,7 +294,7 @@ watch(slug, (target: string) => {
   void loadGame(target);
 });
 
-watch([game, outcome, tIndex, liqLog, spreadCap10], () => {
+watch([game, outcome, tIndex, liqLog, spreadCap10, theme], () => {
   void nextTick(drawAll);
 });
 
@@ -270,11 +314,16 @@ function onResize(): void {
 
 onMounted(() => {
   window.addEventListener('resize', onResize);
+  if (storedTheme() === null) {
+    colorSchemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    colorSchemeQuery.addEventListener('change', onColorSchemeChange);
+  }
   void loadGame(slug.value);
 });
 
 onUnmounted(() => {
   window.removeEventListener('resize', onResize);
+  colorSchemeQuery?.removeEventListener('change', onColorSchemeChange);
   stopTimer();
   playing.value = false;
 });
@@ -312,6 +361,23 @@ onUnmounted(() => {
             @click="outcome = o.key"
           >
             {{ o.short }}
+          </button>
+        </div>
+      </div>
+
+      <div class="field inline">
+        <span class="field-label" id="theme-label">Theme</span>
+        <div class="segmented" role="group" aria-labelledby="theme-label">
+          <button
+            v-for="t in THEMES"
+            :key="t.key"
+            type="button"
+            :class="{ active: theme === t.key }"
+            :aria-pressed="theme === t.key"
+            :aria-label="`Theme ${t.label}`"
+            @click="setTheme(t.key)"
+          >
+            {{ t.label }}
           </button>
         </div>
       </div>

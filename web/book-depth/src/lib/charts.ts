@@ -3,6 +3,8 @@ import type { Frame, SlipEntry } from './types';
 
 export const SLIP_SIZES = ['10', '100', '500', '1000'] as const;
 
+const CHART_FONT = "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace";
+
 type NumScale = d3.ScaleLinear<number, number>;
 type GSelection = d3.Selection<SVGGElement, unknown, null, undefined>;
 type SvgSelection = d3.Selection<SVGSVGElement, unknown, null, undefined>;
@@ -11,8 +13,9 @@ interface Palette {
   bid: string;
   ask: string;
   spread: string;
-  line: string;
-  inkFaint: string;
+  grid: string;
+  axis: string;
+  tick: string;
   mid: string;
   slip: Record<string, string>;
 }
@@ -101,17 +104,18 @@ function readVar(host: HTMLElement, name: string, fallback: string): string {
 
 function paletteFor(host: HTMLElement): Palette {
   return {
-    bid: readVar(host, '--bid', readVar(host, '--accent', '#0f766e')),
-    ask: readVar(host, '--ask', '#b3372f'),
-    spread: readVar(host, '--spread', '#a16207'),
-    line: readVar(host, '--line', '#e4e4e7'),
-    inkFaint: readVar(host, '--ink-faint', '#68686f'),
-    mid: readVar(host, '--line-strong', '#d4d4d8'),
+    bid: readVar(host, '--bid', readVar(host, '--chart-1', '#14b8a6')),
+    ask: readVar(host, '--ask', readVar(host, '--chart-4', '#f43f5e')),
+    spread: readVar(host, '--spread', readVar(host, '--chart-2', '#f59e0b')),
+    grid: readVar(host, '--chart-grid', readVar(host, '--line', '#e5e7eb')),
+    axis: readVar(host, '--chart-axis', readVar(host, '--line-strong', '#d1d5db')),
+    tick: readVar(host, '--chart-tick', readVar(host, '--ink-faint', '#6b7280')),
+    mid: readVar(host, '--chart-8', readVar(host, '--line-strong', '#94a3b8')),
     slip: {
-      '10': readVar(host, '--slip-10', '#0d9486'),
-      '100': readVar(host, '--slip-100', '#0f766e'),
-      '500': readVar(host, '--slip-500', '#134e4a'),
-      '1000': readVar(host, '--slip-1000', '#09090b'),
+      '10': readVar(host, '--slip-10', readVar(host, '--chart-3', '#38bdf8')),
+      '100': readVar(host, '--slip-100', readVar(host, '--chart-5', '#a78bfa')),
+      '500': readVar(host, '--slip-500', readVar(host, '--chart-6', '#84cc16')),
+      '1000': readVar(host, '--slip-1000', readVar(host, '--chart-7', '#fb923c')),
     },
   };
 }
@@ -145,20 +149,20 @@ function drawEmpty(svg: SvgSelection, width: number, height: number, palette: Pa
     .attr('y', height / 2)
     .attr('text-anchor', 'middle')
     .attr('dominant-baseline', 'middle')
-    .attr('font-family', 'system-ui, sans-serif')
+    .attr('font-family', CHART_FONT)
     .attr('font-size', '11px')
-    .attr('fill', palette.inkFaint)
+    .attr('fill', palette.tick)
     .text('no book');
 }
 
 function styleAxisText(selection: d3.Selection<SVGGElement, unknown, null, undefined>, palette: Palette): void {
   selection
     .selectAll('text')
-    .attr('font-family', 'system-ui, sans-serif')
+    .attr('font-family', CHART_FONT)
     .attr('font-size', '10px')
-    .attr('fill', palette.inkFaint);
-  selection.selectAll('.tick line').attr('stroke', palette.line).attr('stroke-width', 1);
-  selection.select('.domain').attr('stroke', palette.line).attr('fill', 'none');
+    .attr('fill', palette.tick);
+  selection.selectAll('.tick line').attr('stroke', palette.grid).attr('stroke-width', 1);
+  selection.select('.domain').attr('stroke', palette.axis).attr('fill', 'none');
 }
 
 function addYAxis(
@@ -237,7 +241,7 @@ function addCursor(g: GSelection, scale: NumScale, t: number, innerHeight: numbe
     .attr('x2', scale(t))
     .attr('y1', 0)
     .attr('y2', innerHeight)
-    .attr('stroke', palette.inkFaint)
+    .attr('stroke', palette.tick)
     .attr('stroke-width', 1)
     .attr('stroke-dasharray', '4 3')
     .attr('opacity', 0.7);
@@ -278,9 +282,9 @@ function addLegend(g: GSelection, items: LegendItem[], y: number, palette: Palet
     .attr('x', (d) => d.x + 20)
     .attr('y', y)
     .attr('dominant-baseline', 'middle')
-    .attr('font-family', 'system-ui, sans-serif')
+    .attr('font-family', CHART_FONT)
     .attr('font-size', '10px')
-    .attr('fill', palette.inkFaint)
+    .attr('fill', palette.tick)
     .text((d) => d.label);
 }
 
@@ -377,7 +381,7 @@ export function renderDepthMap(host: HTMLElement, frame: Frame | null): void {
       .attr('x', innerWidth - 2)
       .attr('y', 10)
       .attr('text-anchor', 'end')
-      .attr('font-family', 'system-ui, sans-serif')
+      .attr('font-family', CHART_FONT)
       .attr('font-size', '10px')
       .attr('fill', palette.ask)
       .attr('stroke', halo)
@@ -387,7 +391,7 @@ export function renderDepthMap(host: HTMLElement, frame: Frame | null): void {
     g.append('text')
       .attr('x', 2)
       .attr('y', 10)
-      .attr('font-family', 'system-ui, sans-serif')
+      .attr('font-family', CHART_FONT)
       .attr('font-size', '10px')
       .attr('fill', palette.bid)
       .attr('stroke', halo)
@@ -443,7 +447,7 @@ export function renderSlippage(
   addLegend(
     g,
     SLIP_SIZES.map((size, i) => ({
-      color: palette.slip[size] ?? palette.inkFaint,
+      color: palette.slip[size] ?? palette.tick,
       label: `$${size}`,
       x: i * colW,
     })),
@@ -455,7 +459,7 @@ export function renderSlippage(
   const markers: SlipMarker[] = [];
 
   for (const size of SLIP_SIZES) {
-    const color = palette.slip[size] ?? palette.inkFaint;
+    const color = palette.slip[size] ?? palette.tick;
     const points: TimePoint[] = frames.slice(0, lastIndex + 1).map((frame) => {
       const entry = frame.slip?.[side]?.[size];
       const cents = slipCents(entry, side, frame.mid);
@@ -550,9 +554,9 @@ export function renderSpread(
       .attr('x', innerWidth - 2)
       .attr('y', 10)
       .attr('text-anchor', 'end')
-      .attr('font-family', 'system-ui, sans-serif')
+      .attr('font-family', CHART_FONT)
       .attr('font-size', '10px')
-      .attr('fill', palette.inkFaint)
+      .attr('fill', palette.tick)
       .text(note);
   };
 
