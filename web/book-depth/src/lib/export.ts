@@ -141,7 +141,7 @@ export function drawComposite(
 
       // Legend row (page legends live in HTML; canvas bitmaps carry none).
       const legendY = y + 30;
-      const legendItems: Array<{ color: string; label: string }> =
+      const legendItems: Array<{ color: string; label: string; dashed?: boolean }> =
         panel.key === 'slip-buy' || panel.key === 'slip-sell'
           ? SLIP_SIZES.map((size) => ({
               color: SLIP_COLORS[size] ?? '#DDE4E1',
@@ -151,6 +151,7 @@ export function drawComposite(
             ? [
                 { color: '#2DD4BF', label: 'bid ≤5c' },
                 { color: '#FB7185', label: 'ask ≤5c' },
+                { color: '#859490', label: 'pre-game median', dashed: true },
               ]
             : panel.key === 'depth'
               ? [
@@ -162,10 +163,12 @@ export function drawComposite(
         const lx = x + 8 + i * 118;
         ctx.strokeStyle = item.color;
         ctx.lineWidth = 2.5;
+        ctx.setLineDash(item.dashed ? [6, 4] : []);
         ctx.beginPath();
         ctx.moveTo(lx, legendY + 8);
         ctx.lineTo(lx + 20, legendY + 8);
         ctx.stroke();
+        ctx.setLineDash([]);
         ctx.fillStyle = '#859490';
         ctx.textAlign = 'left';
         ctx.fillText(item.label, lx + 25, legendY);
