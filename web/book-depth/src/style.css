@@ -253,8 +253,8 @@ h1 {
   gap: 7px;
   padding: 4px 12px;
   border-radius: 9999px;
-  background: color-mix(in srgb, var(--md-error) 16%, transparent);
-  color: var(--md-error);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-variant);
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 14px;
@@ -263,17 +263,26 @@ h1 {
   white-space: nowrap;
 }
 
+.live-beacon.live {
+  background: color-mix(in srgb, var(--md-error) 16%, transparent);
+  color: var(--md-error);
+}
+
 .beacon-dot {
   position: relative;
   width: 8px;
   height: 8px;
   border-radius: 9999px;
-  background: var(--md-error);
-  box-shadow: 0 0 8px 2px color-mix(in srgb, var(--md-error) 75%, transparent);
+  background: var(--md-outline);
   flex: none;
 }
 
-.beacon-dot::after {
+.live-beacon.live .beacon-dot {
+  background: var(--md-error);
+  box-shadow: 0 0 8px 2px color-mix(in srgb, var(--md-error) 75%, transparent);
+}
+
+.live-beacon.live .beacon-dot::after {
   content: '';
   position: absolute;
   inset: 0;

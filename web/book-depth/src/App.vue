@@ -577,7 +577,12 @@ onUnmounted(() => {
           <div class="title-row">
             <h1 id="fixture-title" class="text-headline-lg">{{ gameTitle }}</h1>
             <span v-if="koPillLabel" class="ko-pill">{{ koPillLabel }}</span>
-            <span v-if="isLive" class="live-beacon" role="status" aria-label="Live">
+            <span
+              class="live-beacon"
+              :class="{ live: isLive }"
+              role="status"
+              :aria-label="isLive ? 'Live' : 'Not live yet'"
+            >
               <span class="beacon-dot" aria-hidden="true"></span>LIVE
             </span>
           </div>
