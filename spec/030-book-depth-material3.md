@@ -53,8 +53,8 @@ branch/commit/PR, subagents per task, no merge to main. PR base =
 | 8 | `draw.ts`: depth-map 5–95¢ clip (subagent A) | `drawDepthMap` 4th param `clip95`; window-filtered levels/totals/ymax/curve; `npx tsc --noEmit` clean | `379f74d` |
 | 9 | App: `Depth 5–95¢` toggle chip, default on (subagent B) | `depthClip95` ref + chip + watch + call-site arg; build passes | `379f74d` |
 | 10 | Verify: build + browser (orchestrator) | ON: ticks 0.05–0.95, far ask spike gone, dashed @5¢ pixel vs Python mirror; OFF: full range restored; checklist clean | `379f74d` |
-| 11 | Slip captions + export labels say `x = sec rel. KO` (subagent) | `App.vue` caption span + `export.ts` slip labels; text only | — |
-| 12 | Verify: build + browser (orchestrator) | Caption text present on all 4 slip panels, canvas height ≥64 (no squeeze), screenshot; checklist clean | — |
+| 11 | Slip captions + export labels say `x = sec rel. KO` (subagent) | `App.vue` caption span + `export.ts` slip labels; text only | `be7b30e` |
+| 12 | Verify: build + browser (orchestrator) | Caption text present on all 4 slip panels, canvas height ≥64 (no squeeze), screenshot; checklist clean | `be7b30e` |
 
 Verify results (orchestrator, 2026-12-18): `npm run build` ✓,
 `npx tsc --noEmit` ✓, `git diff --check` ✓. USD frame-0 spot-check:
