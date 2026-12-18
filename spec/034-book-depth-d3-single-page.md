@@ -84,6 +84,11 @@ variables above via `getComputedStyle(host)` with hex fallbacks.
 | 8 | Theme tokens, dark mode, fonts: `style.css` + `App.vue` toggle + `index.html` font links/FOUC script (orchestrator) | Light/dark `:root`/`.dark` token blocks verbatim; toggle persists; charts redraw on toggle | `01a8367` |
 | 9 | Verify offline + browser (subagent B) | `tsc` + build pass; at 1440×900 light and dark: no scroll, 10 SVGs, `--chart-1` flips `#14b8a6`→`#2dd4bf`, body font Merriweather, readout/SVG JetBrains Mono, toggle survives reload, 0 console errors | `01a8367` (results below) |
 | 10 | Push to same branch (updates PR #22, never merge to main) | PR #22 head = new tip | this commit |
+| 11 | Expansion 2: this section + ADR 017 (orchestrator) | F1–F3 tables above + ADR 017 exist | — |
+| 12 | Top nav restructure in `App.vue` (subagent A) | `.shell`/`.topnav` exist; Game select + title + kickoff inside header, absent from aside; all ids/handlers unchanged | — |
+| 13 | 5:3 panels + 24px column gap + nav CSS (orchestrator) | `aspect-ratio: 5/3`, `column-gap: 24px`, height-aware `max-width` in `style.css`; `tsc` + build pass | — |
+| 14 | Verify offline + browser 4 viewports (subagent B) | 1440×900, 1280×800, 1680×900, 1920×1080: no scroll, 10 panels ratio 1.60–1.73, column gap ≈24px, nav contains title/select/kickoff, charts paint, 0 console errors | — |
+| 15 | Push same branch (PR #22 update, never merge) | PR #22 head = new tip | — |
 
 ## Expansion (2026-12-18) — chart palette, dark mode, two fonts
 
@@ -152,6 +157,24 @@ hex fallbacks matching the light block; every SVG `font-family` becomes
 - Checklist: `ruff format .` (164 unchanged), `ruff check . --fix`,
   `ruff check .`, `ty check`, `git diff --check` — all pass (no Python touched).
 
+## Expansion 2 (2026-12-18) — 5:3 chart panels, column separation, top nav
+
+Same orchestrator overrides (subagents, commits/PR by orchestrator, never
+merge to `main`; branch still updates PR #22). Rationale in ADR 017.
+Layout/D3/USD/theme behaviour otherwise unchanged.
+
+### Decisions locked (orchestrator) — rationale in ADR 017
+
+| # | Decision | Value |
+|---|---|---|
+| F1 | Chart panels 5:3 | `figure.panel { aspect-ratio: 5/3 }` (border-box, caption inside); `.chart-grid` rows `auto`, `align-content: space-between`, `padding-block: 10px` — slack becomes top/bottom padding + inter-row space instead of stretching panels. Fit guarantee: `.layout` `max-width: min(1680px, calc(68px + (100dvh - 140px) * 1.944))` so 1.2·venue-width + nav/head/padding ≤ `100dvh` at any desktop viewport (derivation in ADR 017) |
+| F2 | Column separation | `.layout` `column-gap: 24px` (was uniform `gap: 10px`); `row-gap: 12px` (mobile stack) |
+| F3 | Top nav bar | New `.shell` (100dvh column: nav + layout) and `<header class="topnav">`: brand `Book depth`, match title + kick-off, Game `<select>` (right-aligned). Moved out of `.col-info`: `.game-head` block + Game field (ids/classes preserved). Col 1 keeps Outcome/Theme/transport/scrubber/toggles/readouts. Mobile ≤900px: nav wraps, shell height auto, page scrolls (existing exception), panels keep 5:3 |
+
+Touched by this expansion: `App.vue` (subagent A: shell/nav restructure
+only), `style.css` (orchestrator), this spec + ADR 017. `charts.ts`,
+`index.html`, theme/font logic untouched.
+
 ## Touched files (verified against working tree)
 
 | Path | Status |
@@ -166,6 +189,7 @@ hex fallbacks matching the light block; every SVG `font-family` becomes
 | `web/book-depth/src/style.css` | exists — rewritten theme/layout; expansion rewrites token blocks |
 | `web/book-depth/index.html` | exists — title only if needed; expansion adds font links + theme init script |
 | `adr/016-book-depth-theme-dark-charts-fonts.md` | new (expansion) |
+| `adr/017-book-depth-layout-nav-5to3.md` | new (expansion 2) |
 
 ## Verification commands (offline, one per line)
 
