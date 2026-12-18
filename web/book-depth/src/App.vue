@@ -131,6 +131,8 @@ const maxIndex = computed<number>(() => {
 
 const tSec = computed<number>(() => tMin.value + tIndex.value * frameStep.value);
 
+const isLive = computed<boolean>(() => tSec.value >= 0);
+
 const gameTitle = computed<string>(() => {
   if (game.value?.title) return game.value.title;
   return GAMES.find((g) => g.slug === slug.value)?.title ?? slug.value;
@@ -575,6 +577,9 @@ onUnmounted(() => {
           <div class="title-row">
             <h1 id="fixture-title" class="text-headline-lg">{{ gameTitle }}</h1>
             <span v-if="koPillLabel" class="ko-pill">{{ koPillLabel }}</span>
+            <span v-if="isLive" class="live-beacon" role="status" aria-label="Live">
+              <span class="beacon-dot" aria-hidden="true"></span>LIVE
+            </span>
           </div>
           <p class="subtitle">Cross-venue orderbook depth, slippage, and spread telemetry</p>
         </div>
