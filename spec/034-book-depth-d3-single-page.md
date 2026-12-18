@@ -79,6 +79,35 @@ variables above via `getComputedStyle(host)` with hex fallbacks.
 | 3 | App shell: 1:3:3 no-scroll layout, yoapp theme, USD readouts, no summary/export/collapse (orchestrator) | `App.vue`+`style.css` rewritten; 10 chart hosts (5/venue); col3 labelled Hyperliquid — Outcomes | `8e0bf84` |
 | 4 | Verify offline + browser (subagent B + orchestrator) | `tsc --noEmit` + `npm run build` pass; at 1440×900 and 1280×800: no page scroll (`scrollHeight≤innerHeight`), 10 SVGs painted, depth y-axis shows `$`, 0 console errors | `8e0bf84` (results below) |
 | 5 | Push + PR against `spec/029-book-pregame-audit` (never merge) | PR URL recorded here | PR #22 |
+| 6 | Expansion: this section + ADR 016 (orchestrator) | Mapping tables below + ADR 016 exist; base branch unchanged | — |
+| 7 | Chart palette + chart font in `charts.ts` (subagent A) | `paletteFor` reads `--chart-*`; no `system-ui` left in `charts.ts`; `tsc --noEmit` clean | — |
+| 8 | Theme tokens, dark mode, fonts: `style.css` + `App.vue` toggle + `index.html` font links/FOUC script (orchestrator) | Light/dark `:root`/`.dark` token blocks verbatim; toggle persists; charts redraw on toggle | — |
+| 9 | Verify offline + browser (subagent B) | `tsc` + build pass; at 1440×900 light and dark: no scroll, 10 SVGs, `--chart-1` flips `#14b8a6`→`#2dd4bf`, body font Merriweather, readout/SVG JetBrains Mono, toggle survives reload, 0 console errors | — |
+| 10 | Push to same branch (updates PR #22, never merge to main) | PR #22 head = new tip | — |
+
+## Expansion (2026-12-18) — chart palette, dark mode, two fonts
+
+Overrides per `.opencode/commands/supreme_orchestrator.md` (branch/commit/PR
+by orchestrator, subagents per task, never merge to `main` expands PR #22
+on this branch). Rationale in ADR 016; ADR 015 decisions 6–7 superseded
+for colours/fonts only (layout/D3/USD stands).
+
+### Decisions locked (orchestrator) — rationale in ADR 016
+
+| # | Decision | Value |
+|---|---|---|
+| E1 | Chart palette | `--chart-1…8`, `--chart-grid`, `--chart-axis`, `--chart-tick` verbatim (light + `.dark`) beside chrome tokens; series aliases: `--bid: var(--chart-1)`, `--spread: var(--chart-2)`, `--ask: var(--chart-4)`, `--slip-10: var(--chart-3)`, `--slip-100: var(--chart-5)`, `--slip-500: var(--chart-6)`, `--slip-1000: var(--chart-7)`, mid line `var(--chart-8)`; reserve 1/2/4 for bid/spread/ask so slip hues never collide cross-chart |
+| E2 | Dark mode | `.dark` class on `<html>`; user tokens translated 1:1 from the Tailwind `@theme`/`@custom-variant` snippet into plain CSS `:root`/`.dark` blocks (no Tailwind dependency added — app is plain CSS); segmented Light\|Dark toggle in col 1; init: `localStorage["book-depth-theme"]` → `prefers-color-scheme: dark` → light; blocking inline script in `index.html` `<head>` sets the class pre-render (no FOUC); `color-scheme: light`/`dark`; toggling redraws all charts (they read computed vars) |
+| E3 | Fonts | Merriweather = text/UI (body, headings, buttons, selects, labels); JetBrains Mono = numbers + charts (readout values, timestamps, tick row, `venue-mid`, `panel-unit`, all SVG text in `charts.ts`); vars `--font-text` / `--font-mono`; loaded via Google Fonts `<link>` in `index.html`, stacks fall back to Georgia / `ui-monospace` offline |
+| E4 | Light chrome refresh | Light `--color-*` tokens replaced verbatim with the given light block (accent `#14b8a6` now mirrors `--chart-1`); `--color-surface-sunken` kept, mapped to hover tone per mode; `--color-ink-faintest` added (defined, unused selectors unchanged) |
+
+`charts.ts` contract additions (subagent A, only this file):
+`paletteFor` reads `--chart-grid` (gridlines), `--chart-axis` (domain),
+`--chart-tick` (tick text, cursor, legend text), `--chart-8` (mid line),
+series via the `--bid/--ask/--spread/--slip-*` aliases with `--chart-*`
+hex fallbacks matching the light block; every SVG `font-family` becomes
+`'JetBrains Mono', ui-monospace, SFMono-Regular, monospace` (one
+`CHART_FONT` constant). No renderer signatures or semantics change.
 
 ## Results (orchestrator, 2026-12-17)
 
@@ -106,15 +135,17 @@ variables above via `getComputedStyle(host)` with hex fallbacks.
 | `web/book-depth/src/lib/charts.ts` | new (D3) |
 | `web/book-depth/src/lib/draw.ts` | exists — deleted |
 | `web/book-depth/src/lib/export.ts` | exists — deleted |
-| `web/book-depth/src/App.vue` | exists — rewritten shell |
-| `web/book-depth/src/style.css` | exists — rewritten theme/layout |
-| `web/book-depth/index.html` | exists — title only if needed |
+| `web/book-depth/src/App.vue` | exists — rewritten shell; expansion adds theme toggle |
+| `web/book-depth/src/style.css` | exists — rewritten theme/layout; expansion rewrites token blocks |
+| `web/book-depth/index.html` | exists — title only if needed; expansion adds font links + theme init script |
+| `adr/016-book-depth-theme-dark-charts-fonts.md` | new (expansion) |
 
 ## Verification commands (offline, one per line)
 
 - `cd web/book-depth && ./node_modules/.bin/tsc --noEmit`
 - `cd web/book-depth && npm run build`
 - Browser: agent-browser at 1440x900 + 1280x800 (no-scroll + SVG paint check)
+- Browser expansion: 1440x900 light + dark (toggle click, computed `--chart-1`/`--color-surface`, reload persistence, body/readout/SVG fonts, no scroll, 0 console errors)
 
 ## Zero code constants
 
@@ -124,3 +155,30 @@ variables above via `getComputedStyle(host)` with hex fallbacks.
   accent-soft `#ccfbf1`, control `#ffffff`, warning `#eab308`.
 - Series extensions: bid `#0f766e`, ask `#b3372f`, spread `#a16207`,
   slip `$10 #0d9486 / $100 #0f766e / $500 #134e4a / $1000 #09090b`.
+  (Superseded by the expansion block below; kept as the 034-as-shipped record.)
+
+### Expansion constants (2026-12-18, verbatim from the ask)
+
+- Chart light: `--chart-1 #14b8a6`, `--chart-2 #f59e0b`, `--chart-3 #38bdf8`,
+  `--chart-4 #f43f5e`, `--chart-5 #a78bfa`, `--chart-6 #84cc16`,
+  `--chart-7 #fb923c`, `--chart-8 #94a3b8`, `--chart-grid #e5e7eb`,
+  `--chart-axis #d1d5db`, `--chart-tick #6b7280`.
+- Chart dark (`.dark`): `--chart-1 #2dd4bf`, `--chart-2 #fbbf24`,
+  `--chart-3 #7dd3fc`, `--chart-4 #fb7185`, `--chart-5 #c4b5fd`,
+  `--chart-6 #a3e635`, `--chart-7 #fdba74`, `--chart-8 #cbd5e1`,
+  `--chart-grid #3f3f46`, `--chart-axis #52525b`, `--chart-tick #a1a1aa`.
+- Chrome light: surface `#ffffff`, raised `#ffffff`, hover `#f3f4f6`,
+  control `#ffffff`, ink `#000000`, ink-strong `#000000`,
+  ink-muted `#374151`, ink-faint `#6b7280`, ink-faintest `#9ca3af`,
+  line `#e5e7eb`, line-strong `#d1d5db`, accent `#14b8a6`,
+  accent-bright `#14b8a6`, accent-soft `#ccfbf1`, accent-soft-ink `#0f766e`,
+  on-accent `#ffffff`, warning `#eab308`.
+- Chrome dark (`.dark`): surface `#27272a`, raised `#18181b`,
+  hover `#3f3f46`, control `#3f3f46`, ink `#e8e5ef`, ink-strong `#f1eef7`,
+  ink-muted `#d4d4d8`, ink-faint `#a1a1aa`, ink-faintest `#71717a`,
+  line `#3f3f46`, line-strong `#52525b`, accent `#2dd4bf`,
+  accent-bright `#5eead4`, accent-soft `#3f3f46`, accent-soft-ink `#5eead4`,
+  on-accent `#18181b`, warning `#fde047`.
+- Fonts: `--font-text: 'Merriweather', Georgia, 'Times New Roman', serif`;
+  `--font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace`;
+  theme storage key `book-depth-theme` (`light`|`dark`).
