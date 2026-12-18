@@ -474,6 +474,7 @@ function drawTimeSeries(
   logScale: boolean,
   formatY: (value: number) => string,
   cutoffLabel: string | null = null,
+  refLines: Array<{ value: number; color: string }> = [],
 ): void {
   const prepared = prep(canvas);
   if (!prepared) return;
@@ -517,6 +518,11 @@ function drawTimeSeries(
     }
     drawEmpty(ctx, w, h, theme);
     return;
+  }
+  for (const ref of refLines) {
+    if (Number.isFinite(ref.value) && ref.value > 0 && ref.value > maxVal) {
+      maxVal = ref.value;
+    }
   }
   const lo = logScale || minVal >= 0 ? 0 : minVal;
   const hi = maxVal > 0 ? maxVal : 1;
@@ -592,6 +598,18 @@ function drawTimeSeries(
   ctx.rect(dataPlot.x0, dataPlot.y0, plotW, dataPlotH);
   ctx.clip();
 
+  for (const ref of refLines) {
+    if (!Number.isFinite(ref.value) || ref.value <= 0) continue;
+    ctx.strokeStyle = ref.color;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(plot.x0, yFor(ref.value));
+    ctx.lineTo(plot.x1, yFor(ref.value));
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
   for (const def of seriesDefs) {
     ctx.strokeStyle = def.color;
     ctx.lineWidth = 1.5;
@@ -653,7 +671,18 @@ export function drawSpread(
   );
 }
 
-/** Liquidity in USD ≤5c of mid (bid/ask) walk over frames 0…uptoIndex; optional log10 y. */
+/** Median of values, or null when empty. */
+function medianOf(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 0) {
+    return ((sorted[mid - 1] as number) + (sorted[mid] as number)) / 2;
+  }
+  return sorted[mid] as number;
+}
+
+/** Liquidity in USD ≤5c of mid (bid/ask) walk over frames 0…uptoIndex with dashed pre-game median refs; optional log10 y. */
 export function drawLiquidity(
   canvas: HTMLCanvasElement,
   frames: Frame[],
@@ -661,6 +690,24 @@ export function drawLiquidity(
   logScale: boolean,
 ): void {
   const liq = frames.map((f) => liquidityWithin5c(f));
+  const preBid: number[] = [];
+  const preAsk: number[] = [];
+  frames.forEach((frame, i) => {
+    if (frame.t >= 0) return;
+    const entry = liq[i];
+    if (!entry) return;
+    preBid.push(entry.bid);
+    preAsk.push(entry.ask);
+  });
+  const bidMedian = medianOf(preBid);
+  const askMedian = medianOf(preAsk);
+  const refLines: Array<{ value: number; color: string }> = [];
+  if (bidMedian !== null && bidMedian > 0) {
+    refLines.push({ value: bidMedian, color: BID_COLOR });
+  }
+  if (askMedian !== null && askMedian > 0) {
+    refLines.push({ value: askMedian, color: ASK_COLOR });
+  }
   drawTimeSeries(
     canvas,
     frames,
@@ -679,5 +726,7 @@ export function drawLiquidity(
     ],
     logScale,
     formatUsd,
+    null,
+    refLines,
   );
 }
