@@ -53,6 +53,8 @@ branch/commit/PR, subagents per task, no merge to main. PR base =
 | 8 | `draw.ts`: depth-map 5–95¢ clip (subagent A) | `drawDepthMap` 4th param `clip95`; window-filtered levels/totals/ymax/curve; `npx tsc --noEmit` clean | `379f74d` |
 | 9 | App: `Depth 5–95¢` toggle chip, default on (subagent B) | `depthClip95` ref + chip + watch + call-site arg; build passes | `379f74d` |
 | 10 | Verify: build + browser (orchestrator) | ON: ticks 0.05–0.95, far ask spike gone, dashed @5¢ pixel vs Python mirror; OFF: full range restored; checklist clean | `379f74d` |
+| 11 | Slip captions + export labels say `x = sec rel. KO` (subagent) | `App.vue` caption span + `export.ts` slip labels; text only | — |
+| 12 | Verify: build + browser (orchestrator) | Caption text present on all 4 slip panels, canvas height ≥64 (no squeeze), screenshot; checklist clean | — |
 
 Verify results (orchestrator, 2026-12-18): `npm run build` ✓,
 `npx tsc --noEmit` ✓, `git diff --check` ✓. USD frame-0 spot-check:
@@ -116,6 +118,19 @@ ON — PM bid dashed @5¢ row 29 (Python mirror predicted 29.6, ymax $318.9k),
 top-right far-ask spike 0 px; screenshot
 `/tmp/opencode/bookdepth-clip95-on.png` (ticks 0.05–0.95, HL ymax $33.8k→$1.9k).
 OFF via chip — spike restored (26 px top-right rose), full 0..1 range.
+
+## Part 4 — Slippage x-axis caption (added 2026-12-18, human go)
+
+Human request: mention what `x` means on the slippage charts (ticks show
+−600/KO/+600 with no axis definition; caption only says “cents by size”).
+
+| # | Decision | Value |
+|---|---|---|
+| D16 | X caption | Slip panel caption `cents by size` → `cents by size · x = sec rel. KO` (`App.vue` SLIP_PANELS loop, both buy/sell, both venues); export panel labels `Slippage — buy (cents) · x = sec rel. KO` / sell mirror (`export.ts`). Text only — no draw/axis change; `canvas.chart` min-height floor (D14) absorbs possible head wrap |
+
+Part 4 results (2026-12-18, orchestrator): build + tsc clean. Browser:
+caption present on all 4 slip panels, canvas 64px (floor held, no crush);
+screenshot `/tmp/opencode/bookdepth-slip-xcaption.png`.
 
 ## Key constants (from stitch)
 
