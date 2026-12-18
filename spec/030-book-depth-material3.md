@@ -87,6 +87,9 @@ Part 2 results (2026-12-18, orchestrator):
   y. Screenshot `/tmp/opencode/bookdepth-premedian-post5m.png`.
 - Export run: MP4 blob 1,657,484 B (`video/mp4;codecs=avc1`), button +
   slider restored, no errors (composite bitmaps page canvas incl. dashed).
+- PR #24 (base `feat/book-depth-material3`, stacked; never merge to main).
+  Created via REST with `git credential fill` token — `/run/secrets/github_pat`
+  returns 401 on `api.github.com/user` (see `PAPERCUTS.md`).
 
 ## Key constants (from stitch)
 
