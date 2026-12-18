@@ -45,11 +45,13 @@ const VENUES: Array<{ key: VenueKey; short: string; label: string }> = [
 
 const SPEEDS = [0.5, 1, 2, 4, 10, 20, 50, 100];
 
-const slug = ref<string>(GAMES[0].slug);
+const slug = ref<string>(
+  GAMES.find((g) => g.slug === 'ucl-spo-mnu-2026-11-25')?.slug ?? GAMES[0].slug,
+);
 const outcome = ref<Outcome>('home_win');
 const tIndex = ref<number>(120);
 const playing = ref<boolean>(false);
-const speed = ref<number>(1);
+const speed = ref<number>(100);
 const liqLog = ref<boolean>(false);
 const spreadCap10 = ref<boolean>(false);
 const dark = ref<boolean>(true);
@@ -568,9 +570,9 @@ onUnmounted(() => {
       <div class="header-left">
         <div class="header-icon" aria-hidden="true">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M7 3v4M7 14v4M17 4v3M17 15v4" />
-            <rect x="4.5" y="7" width="5" height="7" rx="1" />
-            <rect x="14.5" y="7" width="5" height="8" rx="1" />
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7.2l3 2.2-1.1 3.5h-3.8L9 9.4z" />
+            <path d="M12 7.2V3.4M15 9.4l3.2-1.1M13.9 12.9l2 2.9M10.1 12.9l-2 2.9M9 9.4L5.8 8.3" />
           </svg>
         </div>
         <div class="header-titles">
@@ -623,6 +625,9 @@ onUnmounted(() => {
               {{ g.title }}
             </option>
           </select>
+          <svg class="icon select-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
         </label>
 
         <button
@@ -669,6 +674,9 @@ onUnmounted(() => {
               {{ s }}×
             </option>
           </select>
+          <svg class="icon select-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
         </label>
       </div>
 
