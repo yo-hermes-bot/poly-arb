@@ -22,7 +22,7 @@
   --md-secondary-container: #b9e9e0;
   --md-on-secondary-container: #3d6b63;
   --md-error: #ba1a1a;
-  --md-canvas: #ffffff;
+  --md-canvas: #e9efec;
   --md-grid: #dde4e1;
   --md-ink: #161d1b;
   --md-bid: #2dd4bf;
@@ -57,7 +57,7 @@
   --md-secondary-container: #21514a;
   --md-on-secondary-container: #92c2b8;
   --md-error: #ffb4ab;
-  --md-canvas: #090f0e;
+  --md-canvas: #1a211f;
   --md-grid: #252b2a;
   --md-ink: #dde4e1;
 }
@@ -844,14 +844,15 @@ figure.panel figcaption.panel-head {
 canvas.chart {
   display: block;
   width: 100%;
-  height: 170px;
-  background: var(--md-canvas);
-  border: 1px solid var(--md-outline-var);
-  border-radius: 6px;
+  flex: 1 1 auto;
+  min-height: 170px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
 }
 
 canvas.chart-tall {
-  height: 230px;
+  min-height: 230px;
 }
 
 .placeholder {
