@@ -330,24 +330,26 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="layout">
-    <aside class="col-info" aria-label="Game information and controls">
-      <div class="game-head">
-        <h1>Book depth</h1>
+  <div class="shell">
+    <header class="topnav" aria-label="Match">
+      <h1 class="nav-brand">Book depth</h1>
+      <div class="nav-match">
         <p class="game-title">{{ gameTitle }}</p>
         <p class="game-sub">
           <span v-if="koUtcLabel">Kick-off {{ koShortLabel }}</span>
           <span v-else>Loading game…</span>
         </p>
       </div>
-
-      <label class="field" for="game-select">
+      <label class="field nav-game" for="game-select">
         Game
         <select id="game-select" v-model="slug" aria-label="Game">
           <option v-for="g in GAMES" :key="g.slug" :value="g.slug">{{ g.title }}</option>
         </select>
       </label>
+    </header>
 
+    <div class="layout">
+    <aside class="col-info" aria-label="Game information and controls">
       <div class="field">
         <span class="field-label" id="outcome-label">Outcome</span>
         <div class="segmented" role="group" aria-labelledby="outcome-label">
@@ -537,5 +539,6 @@ onUnmounted(() => {
         </figure>
       </div>
     </section>
+  </div>
   </div>
 </template>

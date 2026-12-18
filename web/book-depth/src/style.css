@@ -107,12 +107,61 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.topnav {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 14px;
+  background: var(--color-surface-raised);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.nav-brand {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  color: var(--color-ink-strong);
+  margin: 0;
+  white-space: nowrap;
+}
+
+.nav-match {
+  min-width: 0;
+}
+
+.nav-match .game-title {
+  margin: 0;
+}
+
+.nav-match .game-sub {
+  margin: 1px 0 0;
+}
+
+.nav-game {
+  flex-direction: row;
+  align-items: center;
+  margin-left: auto;
+}
+
+.nav-game select {
+  width: 220px;
+}
+
 .layout {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: 1fr 3fr 3fr;
-  gap: 10px;
-  height: 100dvh;
-  max-width: 1680px;
+  column-gap: 24px;
+  row-gap: 12px;
+  max-width: min(1680px, calc(68px + (100dvh - 140px) * 1.944));
+  width: 100%;
   margin: 0 auto;
   padding: 10px;
 }
@@ -129,14 +178,6 @@ body {
   border: 1px solid var(--color-line);
   border-radius: var(--radius);
   padding: 12px;
-}
-
-.game-head h1 {
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.02em;
-  color: var(--color-ink-faint);
-  margin: 0;
 }
 
 .game-title {
@@ -424,11 +465,15 @@ dl.readout dd {
   min-height: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1.25fr 1fr 1fr;
+  grid-template-rows: auto auto auto;
+  align-content: space-between;
+  align-items: start;
   gap: 8px;
+  padding-block: 10px;
 }
 
 figure.panel {
+  aspect-ratio: 5 / 3;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -492,10 +537,28 @@ figure.panel figcaption {
     overflow: auto;
   }
 
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
+  .shell {
     height: auto;
     min-height: 100dvh;
+  }
+
+  .topnav {
+    flex-wrap: wrap;
+  }
+
+  .nav-game {
+    margin-left: 0;
+  }
+
+  .nav-game select {
+    width: 180px;
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: none;
+    height: auto;
+    min-height: 0;
   }
 
   .col-info {
@@ -504,7 +567,7 @@ figure.panel figcaption {
 
   .chart-grid {
     grid-template-rows: none;
-    grid-auto-rows: 210px;
+    align-content: start;
   }
 
   .chart-host {
