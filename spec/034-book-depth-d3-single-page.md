@@ -84,11 +84,11 @@ variables above via `getComputedStyle(host)` with hex fallbacks.
 | 8 | Theme tokens, dark mode, fonts: `style.css` + `App.vue` toggle + `index.html` font links/FOUC script (orchestrator) | Light/dark `:root`/`.dark` token blocks verbatim; toggle persists; charts redraw on toggle | `01a8367` |
 | 9 | Verify offline + browser (subagent B) | `tsc` + build pass; at 1440×900 light and dark: no scroll, 10 SVGs, `--chart-1` flips `#14b8a6`→`#2dd4bf`, body font Merriweather, readout/SVG JetBrains Mono, toggle survives reload, 0 console errors | `01a8367` (results below) |
 | 10 | Push to same branch (updates PR #22, never merge to main) | PR #22 head = new tip | this commit |
-| 11 | Expansion 2: this section + ADR 017 (orchestrator) | F1–F3 tables above + ADR 017 exist | — |
-| 12 | Top nav restructure in `App.vue` (subagent A) | `.shell`/`.topnav` exist; Game select + title + kickoff inside header, absent from aside; all ids/handlers unchanged | — |
-| 13 | 5:3 panels + 24px column gap + nav CSS (orchestrator) | `aspect-ratio: 5/3`, `column-gap: 24px`, height-aware `max-width` in `style.css`; `tsc` + build pass | — |
-| 14 | Verify offline + browser 4 viewports (subagent B) | 1440×900, 1280×800, 1680×900, 1920×1080: no scroll, 10 panels ratio 1.60–1.73, column gap ≈24px, nav contains title/select/kickoff, charts paint, 0 console errors | — |
-| 15 | Push same branch (PR #22 update, never merge) | PR #22 head = new tip | — |
+| 11 | Expansion 2: this section + ADR 017 (orchestrator) | F1–F3 tables above + ADR 017 exist | `39da9b3` |
+| 12 | Top nav restructure in `App.vue` (subagent A) | `.shell`/`.topnav` exist; Game select + title + kickoff inside header, absent from aside; all ids/handlers unchanged | `17486b6` |
+| 13 | 5:3 panels + 24px column gap + nav CSS (orchestrator) | `aspect-ratio: 5/3`, `column-gap: 24px`, height-aware `max-width` in `style.css`; `tsc` + build pass | `17486b6` |
+| 14 | Verify offline + browser 4 viewports (subagent B) | 1440×900, 1280×800, 1680×900, 1920×1080: no scroll, 10 panels ratio 1.60–1.73, column gap ≈24px, nav contains title/select/kickoff, charts paint, 0 console errors | `17486b6` (results below) |
+| 15 | Push same branch (PR #22 update, never merge) | PR #22 head = new tip | this commit |
 
 ## Expansion (2026-12-18) — chart palette, dark mode, two fonts
 
@@ -174,6 +174,27 @@ Layout/D3/USD/theme behaviour otherwise unchanged.
 Touched by this expansion: `App.vue` (subagent A: shell/nav restructure
 only), `style.css` (orchestrator), this spec + ADR 017. `charts.ts`,
 `index.html`, theme/font logic untouched.
+
+## Expansion 2 results (orchestrator, 2026-12-18)
+
+- Subagent A: `App.vue` template-only — `.shell` + `header.topnav`
+  (brand, `.nav-match` title/kick-off, Game select right-aligned);
+  `.game-head` + Game field removed from aside; ids/`v-model`/handlers
+  verbatim; no script changes.
+- Orchestrator: `style.css` — `.shell` 100dvh column, `.layout`
+  `column-gap: 24px`, `figure.panel` `aspect-ratio: 5/3`, chart-grid
+  `auto` rows + `space-between` + `padding-block: 10px`, height-aware
+  `max-width: min(1680px, calc(68px + (100dvh - 140px) * 1.944))`,
+  mobile nav-wrap + natural-height 5:3 panels.
+- Subagent B browser (4 viewports): PASS all — no scroll at
+  1440×900 / 1280×800 / 1680×900 / 1920×1080; all 10 panels ratio
+  1.667; column gaps 24px/24px; layout width 1440 / 1280 / 1545
+  (height cap) / 1680 (max cap); nav holds title+kick-off+select,
+  aside has neither `.game-head` nor `#game-select`; col-info slack
+  +181px (1440×900) / +97px (1280×800); theme flip regression PASS;
+  0 console errors. Screenshots `/tmp/opencode/book-depth-034-nav-*.png`.
+- Checklist: `ruff format .` (165 unchanged), `ruff check . --fix`,
+  `ruff check .`, `ty check`, `git diff --check` — all pass.
 
 ## Touched files (verified against working tree)
 
