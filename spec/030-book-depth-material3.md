@@ -50,6 +50,9 @@ branch/commit/PR, subagents per task, no merge to main. PR base =
 | 5 | `draw.ts`: pre-game median dashed curve on depth map; liquidity refs removed (subagent A) | `drawDepthMap(canvas, frame, frames)` draws dashed bid/ask median curves (USD cum. from best, `t<0`); `drawLiquidity` restored; `npx tsc --noEmit` clean | `2a09b46` |
 | 6 | App + export depth legends explain dashed median; liq legends restored (subagent B) | `App.vue` depth legend item + call-site frames arg; `export.ts` depth legend third dashed item, liq legend restored | `2a09b46` |
 | 7 | Verify: build + browser drive-through (orchestrator) | Screenshots KO−1m/KO/KO+5m linear+log; dashed at pre-median USD vs independent Python median; export composite shows dashed + legend; checklist clean | `2a09b46` |
+| 8 | `draw.ts`: depth-map 5–95¢ clip (subagent A) | `drawDepthMap` 4th param `clip95`; window-filtered levels/totals/ymax/curve; `npx tsc --noEmit` clean | — |
+| 9 | App: `Depth 5–95¢` toggle chip, default on (subagent B) | `depthClip95` ref + chip + watch + call-site arg; build passes | — |
+| 10 | Verify: build + browser (orchestrator) | ON: ticks 0.05–0.95, far ask spike gone, dashed @5¢ pixel vs Python mirror; OFF: full range restored; checklist clean | — |
 
 Verify results (orchestrator, 2026-12-18): `npm run build` ✓,
 `npx tsc --noEmit` ✓, `git diff --check` ✓. USD frame-0 spot-check:
@@ -96,6 +99,23 @@ Part 2 results (2026-12-18, orchestrator):
 - PR #24 (base `feat/book-depth-material3`, stacked; never merge to main)
   updated in place. Created via REST with `git credential fill` token —
   `/run/secrets/github_pat` returns 401 (see `PAPERCUTS.md`).
+
+## Part 3 — Depth map 5–95¢ toggle (added 2026-12-18, human go)
+
+Human request: on the depth map only show liquidity between 5¢ and 95¢
+(price 0.05–0.95), as a toggle. Far-tail levels (e.g. asks at 0.99+)
+currently spike `ymax` and compress near-book detail.
+
+| # | Decision | Value |
+|---|---|---|
+| D15 | Depth 5–95¢ clip | New `depthClip95` ref, default **true** (only-show is the requested default; toggle chip `Depth 5–95¢` in filter cluster, watched for redraw like `liqLog`). `drawDepthMap(..., clip95=false)`: when on, x-domain `[0.05,0.95]`, levels filtered to window before totals/cumulative (cum within window), `ymax` from in-window totals + in-domain median-curve points, x-ticks `[0.05,.25,.5,.75,0.95]`, median curve stops at domain edge, mid line only inside domain. Off = previous full 0..1 behavior. Export bitmap inherits |
+
+Part 3 results (2026-12-18, orchestrator): build + tsc clean. Browser
+(default `ucl-spo-mnu` home, t=+300): chip `Depth 5–95¢` pressed by default;
+ON — PM bid dashed @5¢ row 29 (Python mirror predicted 29.6, ymax $318.9k),
+top-right far-ask spike 0 px; screenshot
+`/tmp/opencode/bookdepth-clip95-on.png` (ticks 0.05–0.95, HL ymax $33.8k→$1.9k).
+OFF via chip — spike restored (26 px top-right rose), full 0..1 range.
 
 ## Key constants (from stitch)
 

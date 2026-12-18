@@ -54,6 +54,7 @@ const playing = ref<boolean>(false);
 const speed = ref<number>(100);
 const liqLog = ref<boolean>(false);
 const spreadCap10 = ref<boolean>(false);
+const depthClip95 = ref<boolean>(true);
 const dark = ref<boolean>(true);
 const game = ref<GameData | null>(null);
 const loading = ref<boolean>(false);
@@ -328,7 +329,7 @@ function drawAll(): void {
     const spreadCanvas = canvasEls.value[`${venue.key}-spread`];
     const liqCanvas = canvasEls.value[`${venue.key}-liq`];
     const frame = frameAt(venue.key, tIndex.value);
-    if (depthCanvas) drawDepthMap(depthCanvas, frame, framesFor(venue.key));
+    if (depthCanvas) drawDepthMap(depthCanvas, frame, framesFor(venue.key), depthClip95.value);
     if (slipBuyCanvas) drawSlippage(slipBuyCanvas, framesFor(venue.key), tIndex.value, 'buy');
     if (slipSellCanvas) drawSlippage(slipSellCanvas, framesFor(venue.key), tIndex.value, 'sell');
     if (spreadCanvas) {
@@ -511,7 +512,7 @@ watch(slug, (target: string) => {
 });
 
 watch(
-  [game, outcome, tIndex, liqLog, spreadCap10, collapsedPanels, dark],
+  [game, outcome, tIndex, liqLog, spreadCap10, depthClip95, collapsedPanels, dark],
   () => {
     void nextTick(drawAll);
   },
@@ -721,6 +722,18 @@ onUnmounted(() => {
             <path d="M5 12.5l4.5 4.5L19 7.5" />
           </svg>
           <span>Hide spread &gt;10c</span>
+        </button>
+        <button
+          type="button"
+          class="filter-chip"
+          :class="{ on: depthClip95 }"
+          :aria-pressed="depthClip95"
+          @click="depthClip95 = !depthClip95"
+        >
+          <svg v-if="depthClip95" class="icon icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </svg>
+          <span>Depth 5–95¢</span>
         </button>
         <button
           id="collapse-all"
