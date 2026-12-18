@@ -47,9 +47,9 @@ branch/commit/PR, subagents per task, no merge to main. PR base =
 | 2 | Export lib: 5 panels, new keys, M3 dark bg (subagent A, after 1) | `PANELS` keys match D7; `exportSize` height grows by one row; `tsc` clean | `6d54245` |
 | 3 | App shell: M3 header/playback/venue cards/tiles/footer, theme toggle, split slip canvases (subagent B, after 1 contract) | `npm run build` passes; KO tile/clock/scrub match stitch ids semantics; 10 canvases (2 venues × 5) | `0171aa7` |
 | 4 | Verify: build + browser drive-through + USD spot-checks (orchestrator) | Screenshots light+dark at KO (`/tmp/opencode/bookdepth-{dark,light,full}.png`); 10/10 canvases painted; PM tiles at KO = stitch fixture (liq $96.6k/$270.7k); outcome/chip/collapse/export (28s, restored) exercised | `0171aa7` |
-| 5 | `draw.ts`: pre-game median dashed curve on depth map; liquidity refs removed (subagent A) | `drawDepthMap(canvas, frame, frames)` draws dashed bid/ask median curves (USD cum. from best, `t<0`); `drawLiquidity` restored; `npx tsc --noEmit` clean | `84f761c` |
-| 6 | App + export depth legends explain dashed median; liq legends restored (subagent B) | `App.vue` depth legend item + call-site frames arg; `export.ts` depth legend third dashed item, liq legend restored | `84f761c` |
-| 7 | Verify: build + browser drive-through (orchestrator) | Screenshots KO−1m/KO/KO+5m linear+log; dashed at pre-median USD vs independent Python median; export composite shows dashed + legend; checklist clean | `84f761c` |
+| 5 | `draw.ts`: pre-game median dashed curve on depth map; liquidity refs removed (subagent A) | `drawDepthMap(canvas, frame, frames)` draws dashed bid/ask median curves (USD cum. from best, `t<0`); `drawLiquidity` restored; `npx tsc --noEmit` clean | `2a09b46` |
+| 6 | App + export depth legends explain dashed median; liq legends restored (subagent B) | `App.vue` depth legend item + call-site frames arg; `export.ts` depth legend third dashed item, liq legend restored | `2a09b46` |
+| 7 | Verify: build + browser drive-through (orchestrator) | Screenshots KO−1m/KO/KO+5m linear+log; dashed at pre-median USD vs independent Python median; export composite shows dashed + legend; checklist clean | `2a09b46` |
 
 Verify results (orchestrator, 2026-12-18): `npm run build` ✓,
 `npx tsc --noEmit` ✓, `git diff --check` ✓. USD frame-0 spot-check:
