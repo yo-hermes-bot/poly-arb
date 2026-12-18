@@ -47,8 +47,8 @@ branch/commit/PR, subagents per task, no merge to main. PR base =
 | 2 | Export lib: 5 panels, new keys, M3 dark bg (subagent A, after 1) | `PANELS` keys match D7; `exportSize` height grows by one row; `tsc` clean | `6d54245` |
 | 3 | App shell: M3 header/playback/venue cards/tiles/footer, theme toggle, split slip canvases (subagent B, after 1 contract) | `npm run build` passes; KO tile/clock/scrub match stitch ids semantics; 10 canvases (2 venues × 5) | `0171aa7` |
 | 4 | Verify: build + browser drive-through + USD spot-checks (orchestrator) | Screenshots light+dark at KO (`/tmp/opencode/bookdepth-{dark,light,full}.png`); 10/10 canvases painted; PM tiles at KO = stitch fixture (liq $96.6k/$270.7k); outcome/chip/collapse/export (28s, restored) exercised | `0171aa7` |
-| 5 | `draw.ts`: pre-game median dashed refs on liquidity chart (subagent A) | `drawLiquidity` draws dashed bid/ask medians (USD, `t<0`) full-width; medians in y-domain; `npx tsc --noEmit` clean | `84f761c` |
-| 6 | App caption + export legend explain dashed median (subagent B) | `App.vue` liq caption + `export.ts` legend third dashed item; no signature change beyond Task 5 contract | `84f761c` |
+| 5 | `draw.ts`: pre-game median dashed curve on depth map; liquidity refs removed (subagent A) | `drawDepthMap(canvas, frame, frames)` draws dashed bid/ask median curves (USD cum. from best, `t<0`); `drawLiquidity` restored; `npx tsc --noEmit` clean | `84f761c` |
+| 6 | App + export depth legends explain dashed median; liq legends restored (subagent B) | `App.vue` depth legend item + call-site frames arg; `export.ts` depth legend third dashed item, liq legend restored | `84f761c` |
 | 7 | Verify: build + browser drive-through (orchestrator) | Screenshots KO−1m/KO/KO+5m linear+log; dashed at pre-median USD vs independent Python median; export composite shows dashed + legend; checklist clean | `84f761c` |
 
 Verify results (orchestrator, 2026-12-18): `npm run build` ✓,
@@ -60,15 +60,18 @@ moved into export composite only (`PANEL_LABEL_BAND` 28→50).
 
 ## Part 2 — Pre-game median dashed on liquidity (added 2026-12-18, human go)
 
-Human request: show the pre-game median depth as dashed lines on the liquidity
-chart, to showcase how much liquidity has dropped after KO.
+Human request: show the pre-game median depth as dashed on the depth map,
+to showcase how much depth has dropped after KO. Correction (2026-12-18,
+same day): first implementation put dashed scalar medians on the liquidity
+chart (PR #24); human corrected chart to the depth map and chose median
+*curve* over horizontal total-depth lines. Liquidity implementation removed.
 
 | # | Decision | Value |
 |---|---|---|
-| D11 | Median definition | Per venue × outcome × side: median of per-frame USD liquidity ≤5¢ (`liquidityWithin5c`, D5) over pre-KO frames `t<0` (chart window `[-600,0)`, n=120; `mid=null` frames skipped, zero-liquidity frames included). NOT the summary-table `depthPre` (shares, both sides summed, `[-600,-60)`) |
-| D12 | Rendering | Two full-width horizontal dashed lines (bid teal / ask rose, matching solid series), `setLineDash([6,4])`, drawn under the solid walk. Reference lines, not walked series — full width at every cursor (KO gridline precedent); export inherits via page-canvas bitmap |
-| D13 | Y-domain | Walked-only domain (029 D28) extended with the medians (`hi = max(walked max, medians)`) so dashed refs never clip above the plot; median `null`/`≤0` → ref skipped (log10 undefined at 0). All-null walked range still draws empty (unchanged) |
-| D14 | Explanation | Page legend (`App.vue`) states `dashed = pre median`; export legend gains a third grey dashed swatch `pre-game median` (`export.ts`, disjoint from Task 5). No readout/tile change. Verify found the extra legend item wraps the panel head and squeezes the flex canvas (4px @1280px): `canvas.chart` gains `min-height: 64px` (`style.css`) so figures grow instead of crushing charts |
+| D11 | Median definition | Per venue × outcome × side: median cumulative-USD depth curve — for offsets `d = 0, 0.01, …, 0.50` from best bid/ask, median over pre-KO frames `t<0` (n=120) with non-empty side of `Σ price×size` within `d` of that frame's best. Curve, not scalar total (total-depth median post/pre ratios PM 0.55 / HL 0.77 are weaker/noisier than near-book drop) |
+| D12 | Rendering | Dashed `[6,4]` bid (teal) / ask (rose) curves anchored at current frame's best bid/ask (`mid` fallback if current side empty), drawn under the solid depth fills; `ymax` folds in dashed-curve max so refs never clip. Export inherits via page-canvas bitmap |
+| D13 | Plumbing | `drawDepthMap(canvas, frame, frames)` (App passes `framesFor(venue)`); `drawLiquidity`/`drawTimeSeries` restored to pre-Part-2 (refLines plumbing removed) |
+| D14 | Explanation | Depth-panel legend (`App.vue`) `dashed = pre median` + export depth legend grey dashed `pre-game median` (`export.ts`); liquidity legends restored. `canvas.chart min-height: 64px` (`style.css`) retained — verify found legend head-wrap squeezes flex canvas (4px @1280px), floor prevents crush |
 
 Data check (2026-12-18, recomputed from committed frame JSONs, 132 series):
 pre median defined everywhere (min $234, 0 null-mid frames); pooled post
@@ -77,19 +80,22 @@ uniform, dashed baseline will sit above post-KO solid lines for every series.
 
 Part 2 results (2026-12-18, orchestrator):
 
-- Subagent A `draw.ts` (medianOf + refLines) + B `App.vue` caption / `export.ts`
-  legend landed per contract; squeeze fix (D14) applied after browser verify.
+- First pass (liquidity scalars, commit `84f761c`) verified then superseded
+  same day by human correction above; depth-map median curve implemented
+  per D11-D14 (liquidity dashed removed, legends moved to depth panel).
 - Verified: `npm run build` + `npx tsc --noEmit` OK. Pixel probe (default
-  `ucl-spo-mnu` home, t=−60, right band beyond cursor): PM dashed rows at
-  Python-predicted y to <0.2px (bid $251,062 / ask $113,064, hi $256,076);
-  HL within ~0.8px ($1,708 / $594). At t=+300 dashed rows unchanged (PM) /
-  at new hi (HL) with solid walk below them; log10 mode rows at log-predicted
-  y. Screenshot `/tmp/opencode/bookdepth-premedian-post5m.png`.
-- Export run: MP4 blob 1,657,484 B (`video/mp4;codecs=avc1`), button +
-  slider restored, no errors (composite bitmaps page canvas incl. dashed).
-- PR #24 (base `feat/book-depth-material3`, stacked; never merge to main).
-  Created via REST with `git credential fill` token — `/run/secrets/github_pat`
-  returns 401 on `api.github.com/user` (see `PAPERCUTS.md`).
+  `ucl-spo-mnu` home, t=+300, Python mirror of D11 curve): PM bid dashed
+  @5¢/10¢ rows match predicted y (68.9→68, 60.9→60), ask @5¢ 97.4→96;
+  HL bid dashed rows 113–115 (predicted 114.6) distinct from solid
+  117–118. Screenshot `/tmp/opencode/bookdepth-premedian-depthmap-post5m.png`:
+  PM dashed bid ≈ $315k plateau vs solid total $66k at t=+300.
+- Liquidity restored: legend has no dashed item; right-band pixel probe
+  at t=−60 = 0 colored px beyond cursor.
+- Export run: MP4 blob 1,747,644 B (`video/mp4;codecs=avc1`), button +
+  slider restored (composite bitmaps depth canvas incl. dashed curve).
+- PR #24 (base `feat/book-depth-material3`, stacked; never merge to main)
+  updated in place. Created via REST with `git credential fill` token —
+  `/run/secrets/github_pat` returns 401 (see `PAPERCUTS.md`).
 
 ## Key constants (from stitch)
 
@@ -111,7 +117,7 @@ Part 2 results (2026-12-18, orchestrator):
 | `spec/030-book-depth-material3.md` | new — this spec |
 | `adr/008-book-depth-material3.md` | new — token/icon/no-Tailwind + USD decisions |
 | `adr/009-pregame-median-liquidity.md` | new — Part 2 decisions D11-D14 |
-| `web/book-depth/src/lib/draw.ts` | exists — Part 2: median refs in `drawLiquidity`/`drawTimeSeries` |
-| `web/book-depth/src/App.vue` | exists — Part 2: liq caption text only |
-| `web/book-depth/src/lib/export.ts` | exists — Part 2: dashed legend item only |
+| `web/book-depth/src/lib/draw.ts` | exists — Part 2: median curve in `drawDepthMap` |
+| `web/book-depth/src/App.vue` | exists — Part 2: depth legend item + `drawDepthMap` frames arg |
+| `web/book-depth/src/lib/export.ts` | exists — Part 2: depth dashed legend item only |
 | `web/book-depth/src/style.css` | exists — Part 2: `canvas.chart` min-height 64px floor |

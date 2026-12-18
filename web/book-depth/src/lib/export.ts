@@ -151,12 +151,12 @@ export function drawComposite(
             ? [
                 { color: '#2DD4BF', label: 'bid ≤5c' },
                 { color: '#FB7185', label: 'ask ≤5c' },
-                { color: '#859490', label: 'pre-game median', dashed: true },
               ]
             : panel.key === 'depth'
               ? [
                   { color: '#2DD4BF', label: 'bid' },
                   { color: '#FB7185', label: 'ask' },
+                  { color: '#859490', label: 'pre-game median', dashed: true },
                 ]
               : [];
       legendItems.forEach((item, i) => {

@@ -18,6 +18,7 @@ const ASK_COLOR = '#FB7185';
 const SPREAD_COLOR = '#FBBF24';
 const FONT = '13px "Source Code Pro", monospace';
 const FONT_SMALL = '12px "Source Code Pro", monospace';
+const PRE_MEDIAN_OFFSETS: number[] = Array.from({ length: 51 }, (_, i) => i / 100);
 
 interface Theme {
   grid: string;
@@ -142,8 +143,12 @@ function drawX(
   ctx.stroke();
 }
 
-/** Depth map in USD: price 0..1 on x, cumulative price×size from best bid/ask on y. */
-export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): void {
+/** Depth map in USD: price 0..1 on x, cumulative price×size from best bid/ask on y; dashed pre-game median curve. */
+export function drawDepthMap(
+  canvas: HTMLCanvasElement,
+  frame: Frame | null,
+  frames: Frame[],
+): void {
   const prepared = prep(canvas);
   if (!prepared) return;
   const { ctx, w, h, theme } = prepared;
@@ -162,7 +167,11 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
   const bids = [...frame.bids].sort((a, b) => b[0] - a[0]);
   const askTotal = asks.reduce((sum, [price, size]) => sum + price * size, 0);
   const bidTotal = bids.reduce((sum, [price, size]) => sum + price * size, 0);
-  const ymax = Math.max(askTotal, bidTotal, 1);
+  const askCurve = preMedianCurve(frames, 'ask');
+  const bidCurve = preMedianCurve(frames, 'bid');
+  const askCurveMax = askCurve === null ? 0 : Math.max(...askCurve);
+  const bidCurveMax = bidCurve === null ? 0 : Math.max(...bidCurve);
+  const ymax = Math.max(askTotal, bidTotal, askCurveMax, bidCurveMax, 1);
 
   const x = (price: number): number => plot.x0 + clipPrice(price) * plotW;
   const y = (cum: number): number => plot.y1 - (cum / ymax) * plotH;
@@ -237,6 +246,32 @@ export function drawDepthMap(canvas: HTMLCanvasElement, frame: Frame | null): vo
     ctx.fillStyle = color;
     ctx.fill();
   };
+
+  const drawMedianCurve = (
+    curve: number[] | null,
+    anchor: number | null,
+    color: string,
+    sign: 1 | -1,
+  ): void => {
+    if (curve === null || anchor === null) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    PRE_MEDIAN_OFFSETS.forEach((offset, i) => {
+      const px = x(anchor + sign * offset);
+      const py = y(curve[i] as number);
+      if (i === 0) {
+        ctx.moveTo(px, py);
+      } else {
+        ctx.lineTo(px, py);
+      }
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+  };
+  drawMedianCurve(askCurve, asks[0]?.[0] ?? frame.mid, ASK_COLOR, 1);
+  drawMedianCurve(bidCurve, bids[0]?.[0] ?? frame.mid, BID_COLOR, -1);
 
   drawSide(asks, ASK_COLOR);
   drawSide(bids, BID_COLOR);
@@ -474,7 +509,6 @@ function drawTimeSeries(
   logScale: boolean,
   formatY: (value: number) => string,
   cutoffLabel: string | null = null,
-  refLines: Array<{ value: number; color: string }> = [],
 ): void {
   const prepared = prep(canvas);
   if (!prepared) return;
@@ -518,11 +552,6 @@ function drawTimeSeries(
     }
     drawEmpty(ctx, w, h, theme);
     return;
-  }
-  for (const ref of refLines) {
-    if (Number.isFinite(ref.value) && ref.value > 0 && ref.value > maxVal) {
-      maxVal = ref.value;
-    }
   }
   const lo = logScale || minVal >= 0 ? 0 : minVal;
   const hi = maxVal > 0 ? maxVal : 1;
@@ -598,18 +627,6 @@ function drawTimeSeries(
   ctx.rect(dataPlot.x0, dataPlot.y0, plotW, dataPlotH);
   ctx.clip();
 
-  for (const ref of refLines) {
-    if (!Number.isFinite(ref.value) || ref.value <= 0) continue;
-    ctx.strokeStyle = ref.color;
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([6, 4]);
-    ctx.beginPath();
-    ctx.moveTo(plot.x0, yFor(ref.value));
-    ctx.lineTo(plot.x1, yFor(ref.value));
-    ctx.stroke();
-  }
-  ctx.setLineDash([]);
-
   for (const def of seriesDefs) {
     ctx.strokeStyle = def.color;
     ctx.lineWidth = 1.5;
@@ -682,7 +699,40 @@ function medianOf(values: number[]): number | null {
   return sorted[mid] as number;
 }
 
-/** Liquidity in USD ≤5c of mid (bid/ask) walk over frames 0…uptoIndex with dashed pre-game median refs; optional log10 y. */
+/** Pre-game median cumulative USD depth per offset bin (0…0.50 from best), or null when no usable pre-KO frames for the side. */
+function preMedianCurve(frames: Frame[], side: 'bid' | 'ask'): number[] | null {
+  const perBin: number[][] = PRE_MEDIAN_OFFSETS.map(() => []);
+  let usable = 0;
+  for (const frame of frames) {
+    if (frame.t >= 0) continue;
+    const raw = side === 'bid' ? frame.bids : frame.asks;
+    if (raw.length === 0) continue;
+    const levels = [...raw].sort((a, b) => (side === 'ask' ? a[0] - b[0] : b[0] - a[0]));
+    const anchor = levels[0]?.[0];
+    if (anchor === undefined) continue;
+    usable += 1;
+    let cum = 0;
+    let idx = 0;
+    for (let bin = 0; bin < PRE_MEDIAN_OFFSETS.length; bin += 1) {
+      const offset = PRE_MEDIAN_OFFSETS[bin] as number;
+      while (idx < levels.length) {
+        const level = levels[idx] as [number, number];
+        const within =
+          side === 'ask'
+            ? level[0] <= anchor + offset + 1e-12
+            : level[0] >= anchor - offset - 1e-12;
+        if (!within) break;
+        cum += level[0] * level[1];
+        idx += 1;
+      }
+      (perBin[bin] as number[]).push(cum);
+    }
+  }
+  if (usable === 0) return null;
+  return perBin.map((values) => medianOf(values) ?? 0);
+}
+
+/** Liquidity in USD ≤5c of mid (bid/ask) walk over frames 0…uptoIndex; optional log10 y. */
 export function drawLiquidity(
   canvas: HTMLCanvasElement,
   frames: Frame[],
@@ -690,24 +740,6 @@ export function drawLiquidity(
   logScale: boolean,
 ): void {
   const liq = frames.map((f) => liquidityWithin5c(f));
-  const preBid: number[] = [];
-  const preAsk: number[] = [];
-  frames.forEach((frame, i) => {
-    if (frame.t >= 0) return;
-    const entry = liq[i];
-    if (!entry) return;
-    preBid.push(entry.bid);
-    preAsk.push(entry.ask);
-  });
-  const bidMedian = medianOf(preBid);
-  const askMedian = medianOf(preAsk);
-  const refLines: Array<{ value: number; color: string }> = [];
-  if (bidMedian !== null && bidMedian > 0) {
-    refLines.push({ value: bidMedian, color: BID_COLOR });
-  }
-  if (askMedian !== null && askMedian > 0) {
-    refLines.push({ value: askMedian, color: ASK_COLOR });
-  }
   drawTimeSeries(
     canvas,
     frames,
@@ -726,7 +758,5 @@ export function drawLiquidity(
     ],
     logScale,
     formatUsd,
-    null,
-    refLines,
   );
 }
