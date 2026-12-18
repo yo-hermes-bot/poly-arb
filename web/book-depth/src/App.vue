@@ -583,9 +583,9 @@ onUnmounted(() => {
               class="live-beacon"
               :class="{ live: isLive }"
               role="status"
-              :aria-label="isLive ? 'Live' : 'Not live yet'"
+              :aria-label="isLive ? 'Live' : 'Pre-kickoff'"
             >
-              <span class="beacon-dot" aria-hidden="true"></span>LIVE
+              <span class="beacon-dot" aria-hidden="true"></span>{{ isLive ? 'LIVE' : 'PRE-KICKOFF' }}
             </span>
           </div>
           <p class="subtitle">Cross-venue orderbook depth, slippage, and spread telemetry</p>
