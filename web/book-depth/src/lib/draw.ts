@@ -308,15 +308,11 @@ export function drawSlippage(
   const y = (cents: number): number => plot.y1 - ((cents - minCents) / range) * plotH;
   const yBottom = y(minCents);
 
-  // Grid: y at min, quarters, max; verticals at tMin, 0, tMax.
+  // Grid: y at min, quarters, max (thirds when the plot is short); verticals at tMin, 0, tMax.
   ctx.font = FONT_SMALL;
-  for (const cents of [
-    minCents,
-    minCents + range * 0.25,
-    (minCents + maxCents) / 2,
-    minCents + range * 0.75,
-    maxCents,
-  ]) {
+  const slipFracs = plotH < 80 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1];
+  for (const frac of slipFracs) {
+    const cents = minCents + range * frac;
     const gy = y(cents);
     ctx.strokeStyle = theme.grid;
     ctx.lineWidth = 1;
@@ -548,7 +544,11 @@ function drawTimeSeries(
       yTicks.push(val);
     }
   } else {
-    yTicks = [0, 0.25, 0.5, 0.75, 1].map((frac) => lo + (hi - lo) * frac);
+    const fracs = dataPlotH < 80 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1];
+    yTicks = fracs.map((frac) => lo + (hi - lo) * frac);
+  }
+  if (dataPlotH < 80 && yTicks.length > 3) {
+    yTicks = [yTicks[0], yTicks[Math.floor(yTicks.length / 2)], yTicks[yTicks.length - 1]];
   }
   for (const tick of yTicks) {
     const gy = yFor(tick);
