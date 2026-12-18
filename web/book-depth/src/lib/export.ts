@@ -37,8 +37,8 @@ const FONT_FAMILY = 'system-ui, sans-serif';
 
 const PANELS: ReadonlyArray<{ key: string; label: string }> = [
   { key: 'depth', label: 'Depth map' },
-  { key: 'slip-buy', label: 'Slippage — buy (cents)' },
-  { key: 'slip-sell', label: 'Slippage — sell (cents)' },
+  { key: 'slip-buy', label: 'Slippage — buy (cents) · x = sec rel. KO' },
+  { key: 'slip-sell', label: 'Slippage — sell (cents) · x = sec rel. KO' },
   { key: 'spread', label: 'Spread (cents)' },
   { key: 'liq', label: 'Liquidity ≤5c of mid (USD)' },
 ];
@@ -141,7 +141,7 @@ export function drawComposite(
 
       // Legend row (page legends live in HTML; canvas bitmaps carry none).
       const legendY = y + 30;
-      const legendItems: Array<{ color: string; label: string }> =
+      const legendItems: Array<{ color: string; label: string; dashed?: boolean }> =
         panel.key === 'slip-buy' || panel.key === 'slip-sell'
           ? SLIP_SIZES.map((size) => ({
               color: SLIP_COLORS[size] ?? '#DDE4E1',
@@ -156,16 +156,19 @@ export function drawComposite(
               ? [
                   { color: '#2DD4BF', label: 'bid' },
                   { color: '#FB7185', label: 'ask' },
+                  { color: '#859490', label: 'pre-game median', dashed: true },
                 ]
               : [];
       legendItems.forEach((item, i) => {
         const lx = x + 8 + i * 118;
         ctx.strokeStyle = item.color;
         ctx.lineWidth = 2.5;
+        ctx.setLineDash(item.dashed ? [6, 4] : []);
         ctx.beginPath();
         ctx.moveTo(lx, legendY + 8);
         ctx.lineTo(lx + 20, legendY + 8);
         ctx.stroke();
+        ctx.setLineDash([]);
         ctx.fillStyle = '#859490';
         ctx.textAlign = 'left';
         ctx.fillText(item.label, lx + 25, legendY);
