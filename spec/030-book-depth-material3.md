@@ -50,9 +50,9 @@ branch/commit/PR, subagents per task, no merge to main. PR base =
 | 5 | `draw.ts`: pre-game median dashed curve on depth map; liquidity refs removed (subagent A) | `drawDepthMap(canvas, frame, frames)` draws dashed bid/ask median curves (USD cum. from best, `t<0`); `drawLiquidity` restored; `npx tsc --noEmit` clean | `2a09b46` |
 | 6 | App + export depth legends explain dashed median; liq legends restored (subagent B) | `App.vue` depth legend item + call-site frames arg; `export.ts` depth legend third dashed item, liq legend restored | `2a09b46` |
 | 7 | Verify: build + browser drive-through (orchestrator) | Screenshots KO−1m/KO/KO+5m linear+log; dashed at pre-median USD vs independent Python median; export composite shows dashed + legend; checklist clean | `2a09b46` |
-| 8 | `draw.ts`: depth-map 5–95¢ clip (subagent A) | `drawDepthMap` 4th param `clip95`; window-filtered levels/totals/ymax/curve; `npx tsc --noEmit` clean | — |
-| 9 | App: `Depth 5–95¢` toggle chip, default on (subagent B) | `depthClip95` ref + chip + watch + call-site arg; build passes | — |
-| 10 | Verify: build + browser (orchestrator) | ON: ticks 0.05–0.95, far ask spike gone, dashed @5¢ pixel vs Python mirror; OFF: full range restored; checklist clean | — |
+| 8 | `draw.ts`: depth-map 5–95¢ clip (subagent A) | `drawDepthMap` 4th param `clip95`; window-filtered levels/totals/ymax/curve; `npx tsc --noEmit` clean | `379f74d` |
+| 9 | App: `Depth 5–95¢` toggle chip, default on (subagent B) | `depthClip95` ref + chip + watch + call-site arg; build passes | `379f74d` |
+| 10 | Verify: build + browser (orchestrator) | ON: ticks 0.05–0.95, far ask spike gone, dashed @5¢ pixel vs Python mirror; OFF: full range restored; checklist clean | `379f74d` |
 
 Verify results (orchestrator, 2026-12-18): `npm run build` ✓,
 `npx tsc --noEmit` ✓, `git diff --check` ✓. USD frame-0 spot-check:
