@@ -19,6 +19,8 @@ const SPREAD_COLOR = '#FBBF24';
 const FONT = '13px "Source Code Pro", monospace';
 const FONT_SMALL = '12px "Source Code Pro", monospace';
 const PRE_MEDIAN_OFFSETS: number[] = Array.from({ length: 51 }, (_, i) => i / 100);
+const DEPTH_CLIP_LO = 0.05;
+const DEPTH_CLIP_HI = 0.95;
 
 interface Theme {
   grid: string;
@@ -113,10 +115,6 @@ function drawEmpty(
   ctx.textAlign = 'left';
 }
 
-function clipPrice(price: number): number {
-  return Math.min(1, Math.max(0, price));
-}
-
 function slipCents(entry: SlipEntry | undefined, side: 'buy' | 'sell', mid: number | null): number | null {
   if (!entry) return null;
   if (entry.slip !== null) return entry.slip * 100;
@@ -143,11 +141,12 @@ function drawX(
   ctx.stroke();
 }
 
-/** Depth map in USD: price 0..1 on x, cumulative price×size from best bid/ask on y; dashed pre-game median curve. */
+/** Depth map in USD: price 0..1 on x (optional 5–95¢ clip), cumulative price×size from best bid/ask on y; dashed pre-game median curve. */
 export function drawDepthMap(
   canvas: HTMLCanvasElement,
   frame: Frame | null,
   frames: Frame[],
+  clip95: boolean = false,
 ): void {
   const prepared = prep(canvas);
   if (!prepared) return;
@@ -163,17 +162,44 @@ export function drawDepthMap(
   const plotH = plot.y1 - plot.y0;
   if (plotW <= 0 || plotH <= 0) return;
 
-  const asks = [...frame.asks].sort((a, b) => a[0] - b[0]);
-  const bids = [...frame.bids].sort((a, b) => b[0] - a[0]);
+  const lo = clip95 ? DEPTH_CLIP_LO : 0;
+  const hi = clip95 ? DEPTH_CLIP_HI : 1;
+  const asksAll = [...frame.asks].sort((a, b) => a[0] - b[0]);
+  const bidsAll = [...frame.bids].sort((a, b) => b[0] - a[0]);
+  const asks = clip95
+    ? asksAll.filter(([price]) => price >= lo && price <= hi)
+    : asksAll;
+  const bids = clip95
+    ? bidsAll.filter(([price]) => price >= lo && price <= hi)
+    : bidsAll;
   const askTotal = asks.reduce((sum, [price, size]) => sum + price * size, 0);
   const bidTotal = bids.reduce((sum, [price, size]) => sum + price * size, 0);
   const askCurve = preMedianCurve(frames, 'ask');
   const bidCurve = preMedianCurve(frames, 'bid');
-  const askCurveMax = askCurve === null ? 0 : Math.max(...askCurve);
-  const bidCurveMax = bidCurve === null ? 0 : Math.max(...bidCurve);
-  const ymax = Math.max(askTotal, bidTotal, askCurveMax, bidCurveMax, 1);
+  const askAnchor = asks[0]?.[0] ?? frame.mid;
+  const bidAnchor = bids[0]?.[0] ?? frame.mid;
+  const curveMaxInDomain = (
+    curve: number[] | null,
+    anchor: number | null,
+    sign: 1 | -1,
+  ): number => {
+    if (curve === null || anchor === null || anchor < lo || anchor > hi) return 0;
+    let max = 0;
+    PRE_MEDIAN_OFFSETS.forEach((offset, i) => {
+      const price = anchor + sign * offset;
+      if (price >= lo && price <= hi) {
+        const value = curve[i] as number;
+        if (value > max) max = value;
+      }
+    });
+    return max;
+  };
+  const askCurveMaxWin = curveMaxInDomain(askCurve, askAnchor, 1);
+  const bidCurveMaxWin = curveMaxInDomain(bidCurve, bidAnchor, -1);
+  const ymax = Math.max(askTotal, bidTotal, askCurveMaxWin, bidCurveMaxWin, 1);
 
-  const x = (price: number): number => plot.x0 + clipPrice(price) * plotW;
+  const x = (price: number): number =>
+    plot.x0 + ((Math.min(hi, Math.max(lo, price)) - lo) / (hi - lo)) * plotW;
   const y = (cum: number): number => plot.y1 - (cum / ymax) * plotH;
 
   // Grid: horizontal at 0, quarters, max (max labelled).
@@ -192,11 +218,11 @@ export function drawDepthMap(
     ctx.fillText(formatUsd(ymax * frac), plot.x0 - 5, gy);
   }
 
-  // X ticks at 0, .25, .5, .75, 1.
+  // X ticks at lo, .25, .5, .75, hi.
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  for (const tick of [0, 0.25, 0.5, 0.75, 1]) {
-    ctx.textAlign = tick === 0 ? 'left' : tick === 1 ? 'right' : 'center';
+  for (const tick of [lo, 0.25, 0.5, 0.75, hi]) {
+    ctx.textAlign = tick === lo ? 'left' : tick === hi ? 'right' : 'center';
     ctx.fillStyle = theme.ink;
     ctx.fillText(tick.toFixed(2).replace(/0$/, ''), x(tick), plot.y1 + 5);
     ctx.strokeStyle = theme.grid;
@@ -253,31 +279,35 @@ export function drawDepthMap(
     color: string,
     sign: 1 | -1,
   ): void => {
-    if (curve === null || anchor === null) return;
+    if (curve === null || anchor === null || anchor < lo || anchor > hi) return;
     ctx.strokeStyle = color;
     ctx.lineWidth = 1.5;
     ctx.setLineDash([6, 4]);
     ctx.beginPath();
-    PRE_MEDIAN_OFFSETS.forEach((offset, i) => {
-      const px = x(anchor + sign * offset);
+    let count = 0;
+    for (let i = 0; i < PRE_MEDIAN_OFFSETS.length; i += 1) {
+      const price = anchor + sign * (PRE_MEDIAN_OFFSETS[i] as number);
+      if (price < lo || price > hi) break;
+      const px = x(price);
       const py = y(curve[i] as number);
-      if (i === 0) {
+      if (count === 0) {
         ctx.moveTo(px, py);
       } else {
         ctx.lineTo(px, py);
       }
-    });
-    ctx.stroke();
+      count += 1;
+    }
+    if (count >= 2) ctx.stroke();
     ctx.setLineDash([]);
   };
-  drawMedianCurve(askCurve, asks[0]?.[0] ?? frame.mid, ASK_COLOR, 1);
-  drawMedianCurve(bidCurve, bids[0]?.[0] ?? frame.mid, BID_COLOR, -1);
+  drawMedianCurve(askCurve, askAnchor, ASK_COLOR, 1);
+  drawMedianCurve(bidCurve, bidAnchor, BID_COLOR, -1);
 
   drawSide(asks, ASK_COLOR);
   drawSide(bids, BID_COLOR);
 
   // Mid line.
-  if (frame.mid !== null) {
+  if (frame.mid !== null && frame.mid >= lo && frame.mid <= hi) {
     ctx.strokeStyle = SPREAD_COLOR;
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 3]);
