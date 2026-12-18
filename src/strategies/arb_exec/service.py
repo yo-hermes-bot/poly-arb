@@ -699,20 +699,19 @@ class ArbExecutionService(Publisher, Subscriber):
     def _write_status(self) -> None:
         """Write the current run state to an atomically replaced status file."""
         now_ms = _now_ms()
-        pairs: list[dict[str, object]] = []
-        for pair in self._pairs.values():
-            pairs.append(
-                {
-                    "pair_id": pair.id,
-                    "exposure": str(_report_value(self._pair_exposure_value(pair))),
-                    "unproven": self._has_unproven(pair.id),
-                    "exit_fence": self._exit_fence[pair.id].status
-                    if pair.id in self._exit_fence
-                    else None,
-                    "watching": pair.id in self._watching,
-                    "repair_attempt": self._repair_attempts.get(pair.id),
-                }
-            )
+        pairs: list[dict[str, object]] = [
+            {
+                "pair_id": pair.id,
+                "exposure": str(_report_value(self._pair_exposure_value(pair))),
+                "unproven": self._has_unproven(pair.id),
+                "exit_fence": self._exit_fence[pair.id].status
+                if pair.id in self._exit_fence
+                else None,
+                "watching": pair.id in self._watching,
+                "repair_attempt": self._repair_attempts.get(pair.id),
+            }
+            for pair in self._pairs.values()
+        ]
         books = [
             {
                 "venue": venue,

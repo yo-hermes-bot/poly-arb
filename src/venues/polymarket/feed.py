@@ -277,7 +277,6 @@ class ClobMarketFeed(Publisher, Subscriber):
 
     def _log_event(self, event: PublishedFeedEvent) -> None:
         """Emit the rare per-event warning a decoded feed event can require."""
-        stamp = f"conn={event.conn_id} seq={event.seq_id} received_ts={event.received_ts_ms}"
         # Per-event trace disabled: see the _log_event docstring.
         # Re-add PriceChangeEvent to the imports when uncommenting.
         # if isinstance(event, BookEvent):
@@ -296,6 +295,7 @@ class ClobMarketFeed(Publisher, Subscriber):
         #     )
         #     logger.debug("price_change {} ts={} {}", stamp, event.timestamp, changes)
         if isinstance(event, TickSizeChangeEvent):
+            stamp = f"conn={event.conn_id} seq={event.seq_id} received_ts={event.received_ts_ms}"
             logger.warning(
                 "tick_size_change {} asset={} ts={} {} -> {}",
                 stamp,

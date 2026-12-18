@@ -23,14 +23,14 @@ HEALTH_LOG_INTERVAL_MS: Final = 60_000
 
 def _sorted_prices(levels: dict[Decimal, Decimal], descending: bool) -> list[Decimal]:
     """List the prices of one book side in exchange order."""
-    return [price for price, _ in sorted(levels.items(), key=lambda i: i[0], reverse=descending)]
+    return sorted(levels, reverse=descending)
 
 
 def _snapshot(levels: dict[Decimal, Decimal], descending: bool) -> list[BookLevel]:
     """Render a level map as a sorted list of price/size pairs."""
     return [
         BookLevel(price=price, size=size)
-        for price, size in sorted(levels.items(), key=lambda item: item[0], reverse=descending)
+        for price, size in sorted(levels.items(), reverse=descending)
     ]
 
 
@@ -216,16 +216,16 @@ class OutcomeBookService(Publisher, Subscriber):
 
     def _finish(self, coin: str, event: FeedEvent) -> None:
         """Validate top of book, then publish or clear a crossed state."""
-        crossed = self._crossed_top(coin)
-        if crossed is not None:
-            best_bid, best_ask = crossed
+        bids = _snapshot(self._bids[coin], descending=True)
+        asks = _snapshot(self._asks[coin], descending=False)
+        if bids and asks and bids[0].price > asks[0].price:
             if coin not in self._crossed:
                 logger.warning(
                     "crossed book for {} best_bid={} best_ask={}; clearing until a fresh"
                     " snapshot (conn={} seq={})",
                     coin,
-                    best_bid,
-                    best_ask,
+                    bids[0].price,
+                    asks[0].price,
                     event.conn_id,
                     event.seq_id,
                 )
@@ -235,19 +235,7 @@ class OutcomeBookService(Publisher, Subscriber):
         if coin in self._crossed:
             self._crossed.discard(coin)
             logger.info("book for {} recovered from a crossed state", coin)
-        self._publish(coin, event)
-
-    def _crossed_top(self, coin: str) -> tuple[Decimal, Decimal] | None:
-        """Return the crossing top of book for one coin when it is crossed."""
-        bids = self._bids[coin]
-        asks = self._asks[coin]
-        if not bids or not asks:
-            return None
-        best_bid = max(bids)
-        best_ask = min(asks)
-        if best_bid <= best_ask:
-            return None
-        return best_bid, best_ask
+        self._publish(coin, event, bids, asks)
 
     def _clear_levels(self, coin: str) -> None:
         """Drop one coin's levels and require a fresh snapshot to prime them again."""
@@ -255,7 +243,9 @@ class OutcomeBookService(Publisher, Subscriber):
         self._asks[coin].clear()
         self._primed.discard(coin)
 
-    def _publish(self, coin: str, event: FeedEvent) -> None:
+    def _publish(
+        self, coin: str, event: FeedEvent, bids: list[BookLevel], asks: list[BookLevel]
+    ) -> None:
         """Build, publish and health-log the full book for one coin."""
         timestamp_ms = max(event.time, self._last_publish_time[coin])
         self._last_publish_time[coin] = timestamp_ms
@@ -263,16 +253,16 @@ class OutcomeBookService(Publisher, Subscriber):
         book = Book(
             venue=HYPERLIQUID,
             asset_id=coin,
-            bids=_snapshot(self._bids[coin], descending=True),
-            asks=_snapshot(self._asks[coin], descending=False),
+            bids=bids,
+            asks=asks,
             timestamp_ms=timestamp_ms,
             conn_id=event.conn_id,
             seq_id=event.seq_id,
             received_ts_ms=event.received_ts_ms,
         )
         self.publish(book)
-        best_bid = book.bids[0] if book.bids else None
-        best_ask = book.asks[0] if book.asks else None
+        best_bid = bids[0] if bids else None
+        best_ask = asks[0] if asks else None
         # Disabled trace. Uncomment for a local diagnosis.
         # logger.debug(
         #     "outcome_book conn={} seq={} received_ts={} coin={} bids={} asks={} "

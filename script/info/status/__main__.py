@@ -72,8 +72,9 @@ def main() -> int:
             f"pair {pair.pair_id}: exposure={pair.exposure} unproven={pair.unproven}"
             f" fence={fence} watching={pair.watching} rung={pair.repair_attempt or '-'}"
         )
-    for book in snapshot.books:
-        lines.append(f"book {book.venue} {book.asset_id[:16]}: age_ms={book.age_ms}")
+    lines.extend(
+        f"book {book.venue} {book.asset_id[:16]}: age_ms={book.age_ms}" for book in snapshot.books
+    )
     sys.stdout.write("\n".join(lines) + "\n")
     return 0
 

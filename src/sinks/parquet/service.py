@@ -69,6 +69,12 @@ type ModelSpec = type[msgspec.Struct] | tuple[type[msgspec.Struct], str]
 type _PartitionKey = tuple[type[msgspec.Struct], str | None, str, str]
 """Buffer key: (model type, venue or None, UTC bucket label, partition asset id)."""
 
+type _BucketIndexKey = tuple[type[msgspec.Struct], str | None, str]
+"""Bucket-index key: (model type, venue or None, partition asset id)."""
+
+_BUCKET_LABEL_CACHE: dict[tuple[int, int], str] = {}
+"""Memoised bucket labels by (bucket start ms, width s); cleared past 16 entries."""
+
 
 class _ModelConfig(msgspec.Struct, frozen=True):
     """Derived per-model state: output folder, column plan and field names."""
@@ -91,11 +97,19 @@ def _default_folder(model: type[msgspec.Struct]) -> str:
 
 def _bucket_label(ms: int, bucket_s: int) -> str:
     """UTC floor-bucket label for epoch milliseconds."""
+    start_ms = (ms // (bucket_s * 1000)) * (bucket_s * 1000)
+    cache_key = (start_ms, bucket_s)
+    label = _BUCKET_LABEL_CACHE.get(cache_key)
+    if label is not None:
+        return label
     try:
-        start_ms = (ms // (bucket_s * 1000)) * (bucket_s * 1000)
-        return datetime.fromtimestamp(start_ms / 1000, UTC).strftime("%Y-%m-%dT%H-%M")
+        label = datetime.fromtimestamp(start_ms / 1000, UTC).strftime("%Y-%m-%dT%H-%M")
     except (OSError, OverflowError, ValueError):
-        return _EPOCH_BUCKET
+        label = _EPOCH_BUCKET
+    if len(_BUCKET_LABEL_CACHE) > 16:
+        _BUCKET_LABEL_CACHE.clear()
+    _BUCKET_LABEL_CACHE[cache_key] = label
+    return label
 
 
 def _parse_ms(raw: str) -> int:
@@ -209,6 +223,7 @@ class ParquetSink(Subscriber):
             ", ".join(sorted(t.__name__ for t in model_types)),
         )
         self._buffers: dict[_PartitionKey, RowBuffer] = {}
+        self._bucket_index: dict[_BucketIndexKey, set[str]] = {}
         self._buffered_rows: int = 0
         self._pending: dict[_PartitionKey, asyncio.Task[None]] = {}
         self._counters: dict[Path, int] = {}
@@ -264,6 +279,7 @@ class ParquetSink(Subscriber):
         """Drain queued events, flush partitions, await writes. After run cancelled."""
         await self.drain()
         self._buffers.clear()
+        self._bucket_index.clear()
 
     def _route(self, event: object) -> list[tuple[_PartitionKey, _ModelConfig]]:
         """Buffer one event and request flushes when needed."""
@@ -275,9 +291,9 @@ class ParquetSink(Subscriber):
         asset = _asset_id(event, config.names)
         bucket = _bucket_label(_stamp_ms(event, config.names), self._bucket_s)
         stale = [
-            key
-            for key in self._buffers
-            if key[0] is model and key[1] == venue and key[3] == asset and key[2] < bucket
+            (model, venue, stale_bucket, asset)
+            for stale_bucket in self._bucket_index.get((model, venue, asset), ())
+            if stale_bucket < bucket
         ]
         key: _PartitionKey = (model, venue, bucket, asset)
         self._compact_buffer(key, config.columns).append(event)
@@ -293,6 +309,7 @@ class ParquetSink(Subscriber):
             return buffer
         rows = plan.new_buffer()
         self._buffers[key] = rows
+        self._bucket_index.setdefault((key[0], key[1], key[3]), set()).add(key[2])
         return rows
 
     def _partition_dir(self, config: _ModelConfig, key: _PartitionKey) -> Path:
@@ -322,6 +339,12 @@ class ParquetSink(Subscriber):
         buffer = self._buffers.pop(key, None)
         if buffer is None:
             return
+        index_key: _BucketIndexKey = (key[0], key[1], key[3])
+        buckets = self._bucket_index.get(index_key)
+        if buckets is not None:
+            buckets.discard(key[2])
+            if not buckets:
+                del self._bucket_index[index_key]
         rows = len(buffer)
         if not rows:
             return
