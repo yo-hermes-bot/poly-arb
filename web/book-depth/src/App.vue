@@ -770,7 +770,7 @@ onUnmounted(() => {
           </p>
         </article>
 
-        <figure class="panel card">
+        <figure class="panel card" :class="{ collapsed: isCollapsed(panelKey(venue.key, 'depth')) }">
           <figcaption class="panel-head">
             <div class="panel-title">
               <h3 class="text-title-sm">Depth map</h3>
@@ -810,6 +810,7 @@ onUnmounted(() => {
             v-for="slip in SLIP_PANELS"
             :key="slip.panel"
             class="panel card"
+            :class="{ collapsed: isCollapsed(panelKey(venue.key, slip.panel)) }"
           >
             <figcaption class="panel-head">
               <div class="panel-title">
@@ -846,7 +847,7 @@ onUnmounted(() => {
         </div>
 
         <div class="two-up">
-          <figure class="panel card">
+          <figure class="panel card" :class="{ collapsed: isCollapsed(panelKey(venue.key, 'spread')) }">
             <figcaption class="panel-head">
               <div class="panel-title">
                 <h3 class="text-title-sm">Spread</h3>
@@ -875,7 +876,7 @@ onUnmounted(() => {
             ></canvas>
           </figure>
 
-          <figure class="panel card">
+          <figure class="panel card" :class="{ collapsed: isCollapsed(panelKey(venue.key, 'liq')) }">
             <figcaption class="panel-head">
               <div class="panel-title">
                 <h3 class="text-title-sm">Liquidity ≤5c</h3>
