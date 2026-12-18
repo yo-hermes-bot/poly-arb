@@ -780,7 +780,7 @@ onUnmounted(() => {
           </p>
         </article>
 
-        <figure class="panel card" :class="{ collapsed: isCollapsed(panelKey(venue.key, 'depth')) }">
+        <figure class="panel panel-depth card" :class="{ collapsed: isCollapsed(panelKey(venue.key, 'depth')) }">
           <figcaption class="panel-head">
             <div class="panel-title">
               <h3 class="text-title-sm">Depth map</h3>
